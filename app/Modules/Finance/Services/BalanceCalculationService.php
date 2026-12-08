@@ -59,6 +59,36 @@ class BalanceCalculationService
     }
 
     /**
+     * Paid and consumed totals in one round-trip. Same confirmed-purchase
+     * rules as the separate balance aggregates.
+     *
+     * @return array{paid: array<int, string>, consumed: array<int, string>}
+     */
+    public function activityTotals(Housing $housing, ?string $from = null, ?string $to = null): array
+    {
+        $paid = DB::table('purchase_payments')
+            ->join('purchases', 'purchases.id', '=', 'purchase_payments.purchase_id')
+            ->selectRaw("purchase_payments.member_id as member_id, SUM(purchase_payments.amount) as total, 'paid' as kind")
+            ->groupBy('purchase_payments.member_id');
+        ConfirmedPurchases::constrain($paid, $housing, $from, $to);
+
+        $consumed = DB::table('purchase_item_participants')
+            ->join('purchase_items', 'purchase_items.id', '=', 'purchase_item_participants.purchase_item_id')
+            ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
+            ->selectRaw("purchase_item_participants.member_id as member_id, SUM(purchase_item_participants.share_amount) as total, 'consumed' as kind")
+            ->groupBy('purchase_item_participants.member_id');
+        ConfirmedPurchases::constrain($consumed, $housing, $from, $to);
+
+        $totals = ['paid' => [], 'consumed' => []];
+
+        foreach ($paid->unionAll($consumed)->get() as $row) {
+            $totals[$row->kind][(int) $row->member_id] = AggregateAmount::money($row->total)->amount();
+        }
+
+        return $totals;
+    }
+
+    /**
      * Two aggregate queries for one member. Does not load the rest of the housing.
      */
     public function balanceForMember(HousingMember $member): MemberBalance

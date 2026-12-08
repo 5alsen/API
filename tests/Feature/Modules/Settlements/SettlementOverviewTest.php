@@ -36,7 +36,7 @@ class SettlementOverviewTest extends TestCase
 
         $all = $this->getJson('/api/v1/finance/overview');
         $this->assertSame('13.00', $all->json('data.total_confirmed_settlements'));
-        $this->assertSame('33.33', $all->json('data.total_receivables'));
+        $this->assertSame('20.33', $all->json('data.total_receivables'));
         $this->assertSame($all->json('data.total_receivables'), $all->json('data.total_payables'));
 
         $ranged = $this->getJson('/api/v1/finance/overview?from=2026-06-01&to=2026-06-30');

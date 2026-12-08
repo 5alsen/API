@@ -82,21 +82,14 @@ class FinanceInvariantsTest extends TestCase
         $this->assertSame($overview->totalExpenses, $overview->totalContributions);
         $this->assertSame($overview->totalContributions, $overview->totalConsumption);
 
-        $positive = Money::zero();
-        $negative = Money::zero();
+        $debtsSum = Money::zero();
 
-        foreach ($balances as $balance) {
-            $net = Money::of($balance->netBalance);
-
-            if ($net->isPositive()) {
-                $positive = $positive->plus($net);
-            } elseif ($net->isNegative()) {
-                $negative = $negative->plus(Money::zero()->minus($net));
-            }
+        foreach (app(DebtCalculationService::class)->outstandingDebtsForHousing($housing) as $debt) {
+            $debtsSum = $debtsSum->plus(Money::of($debt->amount));
         }
 
-        $this->assertSame($overview->totalReceivables, $positive->amount());
-        $this->assertSame($overview->totalPayables, $negative->amount());
+        $this->assertSame($overview->totalReceivables, $debtsSum->amount());
+        $this->assertSame($overview->totalPayables, $debtsSum->amount());
 
         $debts = app(DebtCalculationService::class);
         $netFromDebts = Money::zero();

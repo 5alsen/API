@@ -35,7 +35,7 @@ class SettlementFinancialInvariantsTest extends TestCase
         foreach ($reports as $report) {
             $this->assertSame('0.00', $report['sum_nets']);
             $this->assertSame($report['receivables'], $report['payables']);
-            $this->assertSame($report['receivables'], $report['outstanding_plus_settlements']);
+            $this->assertSame($report['receivables'], $report['outstanding']);
         }
 
         $this->assertSame('33.33', $reports['before']['outstanding']);

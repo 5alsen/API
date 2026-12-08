@@ -6,6 +6,7 @@ use App\Modules\Finance\Controllers\FinanceController;
 use App\Modules\Housing\Controllers\HousingController;
 use App\Modules\Members\Controllers\MemberController;
 use App\Modules\Purchases\Controllers\PurchaseController;
+use App\Modules\Reports\Controllers\ReportController;
 use App\Modules\Purchases\Controllers\PurchaseItemController;
 use App\Modules\Purchases\Controllers\PurchaseItemParticipantController;
 use App\Modules\Purchases\Controllers\PurchasePaymentController;
@@ -41,6 +42,16 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('finance/balances', [FinanceController::class, 'balances']);
         Route::get('finance/member-balances', [FinanceController::class, 'memberBalances']);
         Route::get('finance/debts', [FinanceController::class, 'debts']);
+
+        Route::prefix('reports')->group(function () {
+            Route::get('overview', [ReportController::class, 'overview']);
+            Route::get('expenses', [ReportController::class, 'expenses']);
+            Route::get('categories', [ReportController::class, 'categories']);
+            Route::get('members', [ReportController::class, 'members']);
+            Route::get('daily', [ReportController::class, 'daily']);
+            Route::get('weekly', [ReportController::class, 'weekly']);
+            Route::get('monthly', [ReportController::class, 'monthly']);
+        });
 
         Route::get('settlements', [SettlementController::class, 'index']);
         Route::post('settlements', [SettlementController::class, 'store']);

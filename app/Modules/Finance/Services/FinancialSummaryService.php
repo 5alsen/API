@@ -15,7 +15,10 @@ use RuntimeException;
 
 class FinancialSummaryService
 {
-    public function __construct(private readonly BalanceCalculationService $balances) {}
+    public function __construct(
+        private readonly BalanceCalculationService $balances,
+        private readonly DebtCalculationService $debts,
+    ) {}
 
     public function overview(Housing $housing, ?string $from = null, ?string $to = null): OverviewData
     {
@@ -30,32 +33,29 @@ class FinancialSummaryService
         $expenses = AggregateAmount::money($purchases->total_expenses ?? null);
         $contributions = Money::zero();
         $consumption = Money::zero();
-        $receivables = Money::zero();
-        $payables = Money::zero();
 
         foreach ($ledger->balances as $balance) {
             $contributions = $contributions->plus(Money::of($balance->totalPaid));
             $consumption = $consumption->plus(Money::of($balance->totalConsumed));
-            $net = Money::of($balance->netBalance);
-
-            if ($net->isPositive()) {
-                $receivables = $receivables->plus($net);
-            } elseif ($net->isNegative()) {
-                $payables = $payables->plus(Money::zero()->minus($net));
-            }
         }
 
-        $this->assertInvariants($housing, $expenses, $contributions, $consumption, $receivables, $payables);
+        $snapshot = $this->debts->outstandingSnapshot($housing);
+        $outstanding = $snapshot['outstanding'];
+        $settlements = ($from !== null && $from !== '') || ($to !== null && $to !== '')
+            ? $this->confirmedSettlementsTotal($housing, $from, $to)
+            : $snapshot['settlements'];
+
+        $this->assertInvariants($housing, $expenses, $contributions, $consumption, $outstanding, $outstanding);
 
         return new OverviewData(
             (int) $purchases->confirmed_count,
             $expenses->amount(),
             $contributions->amount(),
             $consumption->amount(),
-            $receivables->amount(),
-            $payables->amount(),
+            $outstanding->amount(),
+            $outstanding->amount(),
             $ledger->activeMemberCount,
-            $this->confirmedSettlementsTotal($housing, $from, $to)->amount(),
+            $settlements->amount(),
         );
     }
 

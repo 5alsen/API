@@ -7,6 +7,7 @@ use App\Modules\Finance\Data\PairwiseDebt;
 use App\Modules\Finance\Support\AggregateAmount;
 use App\Modules\Finance\Support\ConfirmedPurchases;
 use App\Modules\Housing\Models\Housing;
+use App\Modules\Purchases\Enums\PurchaseStatus;
 use App\Modules\Members\Models\HousingMember;
 use App\Modules\Settlements\Enums\SettlementStatus;
 use App\Shared\Support\Money;
@@ -129,6 +130,59 @@ class DebtCalculationService
         $settled = $this->settlementTotals($housing)[$this->pairKey($from->id, $to->id)] ?? Money::zero();
 
         return $this->outstanding($original, $settled)->amount();
+    }
+
+    /**
+     * Current outstanding total and the all-time confirmed settlement total.
+     *
+     * One query. Outstanding is the sum of max(0, original − confirmed) for
+     * each direction. A date range does not apply: debt is a snapshot.
+     *
+     * @return array{outstanding: Money, settlements: Money}
+     */
+    public function outstandingSnapshot(Housing $housing): array
+    {
+        $rows = DB::select(
+            'select debtor_member_id, creditor_member_id, sum(original_amount) as original_amount, sum(settled_amount) as settled_amount
+             from (
+                select purchase_debt_allocations.debtor_member_id as debtor_member_id,
+                       purchase_debt_allocations.creditor_member_id as creditor_member_id,
+                       purchase_debt_allocations.amount as original_amount,
+                       0 as settled_amount
+                from purchase_debt_allocations
+                inner join purchases on purchases.id = purchase_debt_allocations.purchase_id
+                where purchases.housing_id = ? and purchases.status = ?
+                union all
+                select settlements.from_member_id,
+                       settlements.to_member_id,
+                       0,
+                       settlements.amount
+                from settlements
+                where settlements.housing_id = ? and settlements.status = ?
+             ) pairs
+             group by debtor_member_id, creditor_member_id',
+            [
+                $housing->id,
+                PurchaseStatus::Confirmed->value,
+                $housing->id,
+                SettlementStatus::Confirmed->value,
+            ],
+        );
+
+        $outstanding = Money::zero();
+        $settlements = Money::zero();
+
+        foreach ($rows as $row) {
+            $original = AggregateAmount::money($row->original_amount);
+            $settled = AggregateAmount::money($row->settled_amount);
+            $settlements = $settlements->plus($settled);
+            $outstanding = $outstanding->plus($this->outstanding($original, $settled));
+        }
+
+        return [
+            'outstanding' => $outstanding,
+            'settlements' => $settlements,
+        ];
     }
 
     /**

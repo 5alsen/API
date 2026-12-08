@@ -46,8 +46,8 @@ Money values are strings with exactly two decimal places. A net can be negative 
 For a housing, over the purchases included in the figure:
 
 1. `total_expenses = total_contributions = total_consumption`
-2. `total_receivables = total_payables`
-3. The sum of member nets is `"0.00"`, and that sum matches receivables minus payables from the debt service.
+2. `total_receivables = total_payables`. Both are the sum of outstanding pairwise debts, so they are equal because every debt has a debtor and a creditor.
+3. The sum of member nets is `"0.00"`. Nets come from confirmed purchases only and are not changed by settlements. Receivables minus payables on the debt list is also `"0.00"`.
 
 Outside production, a broken overview throws. The response is HTTP 500 `SERVER_ERROR`.
 
@@ -55,7 +55,17 @@ Outside production, a broken overview throws. The response is HTTP 500 `SERVER_E
 
 `from` and `to` are `Y-m-d`. Both are optional. `from` must be on or before `to`. The range is inclusive.
 
-Purchase figures (`total_expenses`, contributions, consumption, and the nets behind `total_receivables` / `total_payables`) use `purchases.purchased_at`. `total_confirmed_settlements` uses `settlements.paid_at`. The two ranges are independent. Balance and debt list endpoints stay all-time. Member transaction history uses `purchased_at` for purchases and `paid_at` for settlements.
+Purchase figures (`total_expenses`, contributions, consumption) use `purchases.purchased_at`. `total_confirmed_settlements` uses `settlements.paid_at` when `from` or `to` is set. `total_receivables` and `total_payables` are the current outstanding snapshot and ignore that range. Balance and debt list endpoints stay all-time. Member transaction history uses `purchased_at` for purchases and `paid_at` for settlements.
+
+## What each endpoint reports
+
+| Concept | `/overview` | `/debts` | `/balances` | `/profile` |
+|---|---|---|---|---|
+| Historical net | not shown | — | `net_balance` | `net_balance` |
+| Outstanding receivable | `total_receivables` | sum of `amount` | — | `total_receivables` |
+| Outstanding payable | `total_payables` | sum of `amount` | — | `total_payables` |
+
+`/member-balances` adds the profile-style outstanding totals onto the balance snapshot. `/reports/overview` `finance` uses the same outstanding snapshot as `/finance/overview`.
 
 ## Authentication
 
@@ -84,7 +94,7 @@ Query: `from`, `to`.
 }
 ```
 
-`total_receivables` is the sum of positive member nets. `total_payables` is the sum of the absolute values of negative nets. Settlements do not change those nets. `total_confirmed_settlements` is the sum of confirmed settlement amounts, filtered by `paid_at` when `from` or `to` is set.
+`total_receivables` and `total_payables` reflect outstanding pairwise debts after confirmed settlements. They equal each other at all times, because every debt has a debtor and a creditor. Net balance (the sum of member nets) remains `0.00` and is unaffected by settlements. A date filter does not change these two totals. `total_confirmed_settlements` is the sum of confirmed settlement amounts, filtered by `paid_at` when `from` or `to` is set.
 
 ## `GET /api/v1/finance/balances`
 

@@ -4,6 +4,7 @@ namespace Tests\Unit\Modules\Finance;
 
 use App\Modules\Finance\Services\FinancialSummaryService;
 use App\Modules\Purchases\Models\Purchase;
+use App\Modules\Settlements\Services\SettlementService;
 use App\Shared\Enums\MemberStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -102,10 +103,11 @@ class FinancialSummaryServiceTest extends TestCase
         $this->assertSame('22.00', $ranged->totalExpenses);
         $this->assertSame('22.00', $ranged->totalContributions);
         $this->assertSame('22.00', $ranged->totalConsumption);
-        $this->assertSame('22.00', $ranged->totalReceivables);
-        $this->assertSame('22.00', $ranged->totalPayables);
+        $this->assertSame('32.00', $ranged->totalReceivables);
+        $this->assertSame('32.00', $ranged->totalPayables);
         $this->assertSame(2, $all->confirmedPurchaseCount);
         $this->assertSame('32.00', $all->totalExpenses);
+        $this->assertSame('32.00', $all->totalReceivables);
     }
 
     public function test_overview_stays_within_eight_queries(): void
@@ -138,6 +140,41 @@ class FinancialSummaryServiceTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         app(FinancialSummaryService::class)->overview($housing);
+    }
+
+    public function test_receivables_follow_outstanding_through_settlement_and_cancellation(): void
+    {
+        [, $housing, $members, $category] = $this->household(2);
+        [$creditor, $debtor] = $members;
+        $this->confirmLedger($this->makePurchase($housing, $creditor, $category, '30.00', [[
+            'name' => 'Debt',
+            'total' => '30.00',
+            'shares' => [$debtor->id => '30.00'],
+        ]], [$creditor->id => '30.00']), $creditor);
+
+        $service = app(FinancialSummaryService::class);
+        $settlements = app(SettlementService::class);
+        $before = $service->overview($housing);
+        $this->assertSame('30.00', $before->totalReceivables);
+        $this->assertSame($before->totalReceivables, $before->totalPayables);
+
+        $pending = $settlements->create($creditor, [
+            'from_member_id' => $debtor->id,
+            'to_member_id' => $creditor->id,
+            'amount' => '10.00',
+            'paid_at' => '2026-12-01 10:00:00',
+        ]);
+        $this->assertSame('30.00', $service->overview($housing)->totalReceivables);
+
+        $settlements->confirm($pending, $creditor);
+        $confirmed = $service->overview($housing);
+        $this->assertSame('20.00', $confirmed->totalReceivables);
+        $this->assertSame($confirmed->totalReceivables, $confirmed->totalPayables);
+
+        $settlements->cancel($pending->fresh(), $creditor, 'Reversed so the outstanding debt returns.');
+        $cancelled = $service->overview($housing);
+        $this->assertSame('30.00', $cancelled->totalReceivables);
+        $this->assertSame($cancelled->totalReceivables, $cancelled->totalPayables);
     }
 
     public function test_an_inactive_member_is_not_counted_as_active(): void
