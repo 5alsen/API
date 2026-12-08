@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Modules\ActivityLogs\Models\ActivityLog;
+use App\Modules\ActivityLogs\Policies\ActivityLogPolicy;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Categories\Policies\CategoryPolicy;
 use App\Modules\Housing\Models\Housing;
@@ -39,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Purchase::class, PurchasePolicy::class);
         Gate::policy(Settlement::class, SettlementPolicy::class);
+        Gate::policy(ActivityLog::class, ActivityLogPolicy::class);
 
         Route::bind('purchase', function (string $value) {
             $user = auth()->user();
@@ -62,6 +65,18 @@ class AppServiceProvider extends ServiceProvider
             $housingId = app(CurrentHousing::class)->membership($user)->housing_id;
 
             return Settlement::query()->forHousing($housingId)->whereKey($value)->firstOrFail();
+        });
+
+        Route::bind('activityLog', function (string $value) {
+            $user = auth()->user();
+
+            if ($user === null) {
+                abort(401);
+            }
+
+            $housingId = app(CurrentHousing::class)->membership($user)->housing_id;
+
+            return ActivityLog::query()->forHousing($housingId)->whereKey($value)->firstOrFail();
         });
 
         RateLimiter::for('api', function (Request $request) {

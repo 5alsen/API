@@ -36,7 +36,7 @@ class HousingTest extends TestCase
         $response = $this->getJson('/api/v1/housing');
 
         $this->assertErrorEnvelope($response, 403, 'FORBIDDEN', 'housing_required');
-        $this->assertSame('You are not a member of any housing.', $response->json('message'));
+        $this->assertHasMessage($response);
     }
 
     public function test_unknown_housing_header_is_not_found(): void
@@ -50,7 +50,7 @@ class HousingTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 404, 'NOT_FOUND');
-        $this->assertSame('Not found.', $response->json('message'));
+        $this->assertHasMessage($response);
     }
 
     public function test_single_housing_does_not_require_the_housing_header(): void
@@ -80,7 +80,7 @@ class HousingTest extends TestCase
 
         $missing = $this->getJson('/api/v1/housing');
         $this->assertErrorEnvelope($missing, 409, 'CONFLICT', 'housing_required');
-        $this->assertSame('Multiple housings available. Specify X-Housing-Id.', $missing->json('message'));
+        $this->assertHasMessage($missing);
 
         $selected = $this->getJson('/api/v1/housing', [
             'X-Housing-Id' => (string) $first->id,
@@ -98,9 +98,8 @@ class HousingTest extends TestCase
         $response = $this->getJson('/api/v1/housing/settings');
 
         $this->assertSuccessEnvelope($response);
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => true,
-            'message' => 'OK',
             'data' => [
                 'housing_id' => $housing->id,
                 'currency' => config('finance.currency'),
@@ -124,6 +123,6 @@ class HousingTest extends TestCase
         $response = $this->getJson('/api/v1/housing');
 
         $this->assertErrorEnvelope($response, 403, 'FORBIDDEN', 'housing_forbidden');
-        $this->assertSame('Your membership in this housing is not active.', $response->json('message'));
+        $this->assertHasMessage($response);
     }
 }

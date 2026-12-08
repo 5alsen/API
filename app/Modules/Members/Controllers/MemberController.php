@@ -31,7 +31,8 @@ class MemberController extends ApiController
         $this->authorize('view', $membership->housing);
 
         return $this->paginated(
-            HousingMemberResource::collection($members->paginate($membership->housing_id, $request))
+            HousingMemberResource::collection($members->paginate($membership->housing_id, $request)),
+            __('messages.members_retrieved'),
         );
     }
 
@@ -40,9 +41,9 @@ class MemberController extends ApiController
         $membership = $currentHousing->membership($request->user());
         $this->authorize('create', [HousingMember::class, $membership->housing]);
 
-        $member = $members->create($membership->housing, $request->validated());
+        $member = $members->create($membership->housing, $request->validated(), $membership);
 
-        return $this->created(new HousingMemberResource($member));
+        return $this->created(new HousingMemberResource($member), __('messages.member_created'));
     }
 
     public function show(Request $request, int $member, CurrentHousing $currentHousing, MemberService $members): JsonResponse
@@ -51,7 +52,7 @@ class MemberController extends ApiController
         $record = $members->findInHousing($membership->housing_id, $member);
         $this->authorize('view', $record);
 
-        return $this->success(new HousingMemberResource($record));
+        return $this->success(new HousingMemberResource($record), __('messages.member_retrieved'));
     }
 
     public function update(UpdateMemberRequest $request, int $member, CurrentHousing $currentHousing, MemberService $members): JsonResponse
@@ -60,7 +61,10 @@ class MemberController extends ApiController
         $record = $members->findInHousing($membership->housing_id, $member);
         $this->authorize('update', $record);
 
-        return $this->success(new HousingMemberResource($members->update($record, $request->validated())));
+        return $this->success(
+            new HousingMemberResource($members->update($record, $request->validated(), $membership)),
+            __('messages.member_updated'),
+        );
     }
 
     public function updateStatus(UpdateMemberStatusRequest $request, int $member, CurrentHousing $currentHousing, MemberService $members): JsonResponse
@@ -70,8 +74,8 @@ class MemberController extends ApiController
         $this->authorize('update', $record);
 
         return $this->success(new HousingMemberResource(
-            $members->changeStatus($record, MemberStatus::from($request->string('status')->toString()))
-        ));
+            $members->changeStatus($record, MemberStatus::from($request->string('status')->toString()), $membership)
+        ), __('messages.member_status_updated'));
     }
 
     public function financialProfile(
@@ -83,7 +87,7 @@ class MemberController extends ApiController
         $record = $this->memberInHousing($request, $member, $currentHousing);
         $this->authorize('view', $record);
 
-        return $this->success(new MemberFinancialProfileResource($profiles->profile($record)), 'Profile retrieved.');
+        return $this->success(new MemberFinancialProfileResource($profiles->profile($record)), __('messages.financial_profile_retrieved'));
     }
 
     public function transactions(
@@ -112,7 +116,7 @@ class MemberController extends ApiController
             ['path' => $request->url(), 'query' => $request->query()],
         );
 
-        return $this->paginated(MemberTransactionResource::collection($paginator), 'Transactions retrieved.');
+        return $this->paginated(MemberTransactionResource::collection($paginator), __('messages.transactions_retrieved'));
     }
 
     public function debts(
@@ -128,7 +132,7 @@ class MemberController extends ApiController
         return $this->success([
             'receivables_from' => PairwiseDebtResource::collection($outstanding['receivables_from']),
             'payables_to' => PairwiseDebtResource::collection($outstanding['payables_to']),
-        ], 'Debts retrieved.');
+        ], __('messages.member_debts_retrieved'));
     }
 
     private function memberInHousing(Request $request, int $member, CurrentHousing $currentHousing): HousingMember

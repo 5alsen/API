@@ -24,7 +24,7 @@ class SettlementController extends ApiController
 
         return $this->paginated(
             SettlementResource::collection($settlements->paginate($membership->housing_id, $request)),
-            'Settlements retrieved.',
+            __('messages.settlements_retrieved'),
         );
     }
 
@@ -38,7 +38,7 @@ class SettlementController extends ApiController
 
         return $this->created(
             new SettlementResource($settlements->create($membership, $request->validated())),
-            'Settlement created.',
+            __('messages.settlement_created'),
         );
     }
 
@@ -47,7 +47,7 @@ class SettlementController extends ApiController
         $this->authorize('view', $settlement);
         $settlement->load(['fromMember', 'toMember', 'createdBy', 'confirmedBy', 'cancelledBy']);
 
-        return $this->success(new SettlementResource($settlement), 'Settlement retrieved.');
+        return $this->success(new SettlementResource($settlement), __('messages.settlement_retrieved'));
     }
 
     public function confirm(
@@ -60,7 +60,7 @@ class SettlementController extends ApiController
 
         return $this->success(
             new SettlementResource($settlements->confirm($settlement, $membership)),
-            'Settlement confirmed.',
+            __('messages.settlement_confirmed'),
         );
     }
 
@@ -79,7 +79,7 @@ class SettlementController extends ApiController
                 $membership,
                 $request->string('cancellation_reason')->toString(),
             )),
-            'Settlement cancelled.',
+            __('messages.settlement_cancelled'),
         );
     }
 }

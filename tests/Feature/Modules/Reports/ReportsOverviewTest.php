@@ -22,7 +22,7 @@ class ReportsOverviewTest extends TestCase
         $response = $this->getJson('/api/v1/reports/overview');
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Overview report retrieved.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, $response->json('data.purchases.count'));
         $this->assertSame('0.00', $response->json('data.purchases.total_expenses'));
         $this->assertSame('0.00', $response->json('data.purchases.average_per_purchase'));

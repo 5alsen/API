@@ -60,7 +60,9 @@ class CategoryTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 422, 'VALIDATION_ERROR');
-        $response->assertJsonPath('errors.name.0', 'A category with this name already exists in this housing.');
+        $response->assertJsonStructure(['errors' => ['name']]);
+        $this->assertIsString($response->json('errors.name.0'));
+        $this->assertNotSame('', $response->json('errors.name.0'));
     }
 
     public function test_duplicate_name_differing_only_by_case_is_rejected(): void
@@ -79,7 +81,9 @@ class CategoryTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 422, 'VALIDATION_ERROR');
-        $response->assertJsonPath('errors.name.0', 'A category with this name already exists in this housing.');
+        $response->assertJsonStructure(['errors' => ['name']]);
+        $this->assertIsString($response->json('errors.name.0'));
+        $this->assertNotSame('', $response->json('errors.name.0'));
     }
 
     public function test_the_same_name_is_allowed_in_another_housing(): void
@@ -158,13 +162,8 @@ class CategoryTest extends TestCase
         $response = $this->deleteJson('/api/v1/categories/'.$category->id);
 
         $this->assertSuccessEnvelope($response);
-        $response->assertExactJson([
-            'success' => true,
-            'message' => 'Category deleted.',
-            'data' => null,
-            'meta' => null,
-            'errors' => null,
-        ]);
+        $this->assertHasMessage($response);
+        $this->assertNull($response->json('data'));
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
 

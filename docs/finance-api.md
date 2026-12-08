@@ -1,5 +1,7 @@
 # Finance API
 
+عقد المسارات للواجهة الأمامية: [docs/modules/finance/README.md](modules/finance/README.md). هذا الملف يبقى مرجع حساب الأرصدة والديون.
+
 Read-only balances, debts, and member profiles. Every balance is computed from confirmed purchases. Outstanding debt is the original allocation minus confirmed settlements. Settlements are written by the settlements API. This document covers the read models.
 
 Draft and cancelled purchases contribute nothing. `purchase_debt_allocations` rows for a cancelled purchase stay in the database as an audit trail and are excluded by joining `purchases.status = confirmed`.

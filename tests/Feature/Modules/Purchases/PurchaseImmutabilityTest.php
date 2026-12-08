@@ -80,7 +80,7 @@ class PurchaseImmutabilityTest extends TestCase
 
             foreach ($requests as $response) {
                 $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'purchase_not_draft');
-                $this->assertSame('Only draft purchases can be changed.', $response->json('message'));
+                $this->assertHasMessage($response);
             }
 
             $this->assertSame('Sealed '.$state, $purchase->fresh()->title);

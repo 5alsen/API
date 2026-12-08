@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reports\Controllers;
 
+use App\Modules\Housing\Models\Housing;
 use App\Modules\Housing\Services\CurrentHousing;
 use App\Modules\Reports\Requests\ReportRequest;
 use App\Modules\Reports\Services\ReportsService;
@@ -19,7 +20,7 @@ class ReportController extends ApiController
 
         return $this->success(
             $reports->overview($housing, $request->validated('from'), $request->validated('to'))->toArray(),
-            'Overview report retrieved.',
+            __('messages.overview_report_retrieved'),
         );
     }
 
@@ -38,7 +39,7 @@ class ReportController extends ApiController
                 $request->validated('group') ?? 'month',
                 $request->validated('status') ?? 'confirmed',
             )->toArray(),
-            'Expenses report retrieved.',
+            __('messages.expenses_report_retrieved'),
         );
     }
 
@@ -51,7 +52,7 @@ class ReportController extends ApiController
 
         return $this->success(
             $reports->categories($housing, $request->validated('from'), $request->validated('to'))->toArray(),
-            'Categories report retrieved.',
+            __('messages.categories_report_retrieved'),
         );
     }
 
@@ -64,7 +65,7 @@ class ReportController extends ApiController
 
         return $this->success(
             $reports->members($housing, $request->validated('from'), $request->validated('to'))->toArray(),
-            'Members report retrieved.',
+            __('messages.members_report_retrieved'),
         );
     }
 
@@ -77,7 +78,7 @@ class ReportController extends ApiController
 
         return $this->success(
             $reports->daily($housing, $request->validated('from'), $request->validated('to'))->toArray(),
-            'Daily report retrieved.',
+            __('messages.daily_report_retrieved'),
         );
     }
 
@@ -90,7 +91,7 @@ class ReportController extends ApiController
 
         return $this->success(
             $reports->weekly($housing, $request->validated('from'), $request->validated('to'))->toArray(),
-            'Weekly report retrieved.',
+            __('messages.weekly_report_retrieved'),
         );
     }
 
@@ -103,11 +104,11 @@ class ReportController extends ApiController
 
         return $this->success(
             $reports->monthly($housing, $request->validated('from'), $request->validated('to'))->toArray(),
-            'Monthly report retrieved.',
+            __('messages.monthly_report_retrieved'),
         );
     }
 
-    private function housing(ReportRequest $request, CurrentHousing $currentHousing): \App\Modules\Housing\Models\Housing
+    private function housing(ReportRequest $request, CurrentHousing $currentHousing): Housing
     {
         $membership = $currentHousing->membership($request->user());
         $this->authorize('view', $membership->housing);

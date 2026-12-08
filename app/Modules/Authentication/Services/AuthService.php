@@ -20,7 +20,7 @@ class AuthService
 
         if (! $user || ! Hash::check($password, $user->password)) {
             throw new DomainException(
-                'These credentials do not match our records.',
+                __('messages.invalid_credentials'),
                 ErrorCode::Unauthenticated,
                 401,
                 'invalid_credentials',
@@ -28,7 +28,7 @@ class AuthService
         }
 
         if (! $user->is_active) {
-            throw new DomainException('This account is inactive.', ErrorCode::Forbidden, 403, 'inactive_account');
+            throw new DomainException(__('messages.inactive_account'), ErrorCode::Forbidden, 403, 'inactive_account');
         }
 
         $user->forceFill(['last_login_at' => now()])->save();
@@ -43,7 +43,7 @@ class AuthService
     {
         if (! Hash::check($currentPassword, $user->password)) {
             throw ValidationException::withMessages([
-                'current_password' => 'The current password is incorrect.',
+                'current_password' => __('messages.current_password_incorrect'),
             ]);
         }
 

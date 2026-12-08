@@ -25,10 +25,6 @@ enum PurchaseStatus: string
 
     public function label(): string
     {
-        return match ($this) {
-            self::Draft => 'Draft',
-            self::Confirmed => 'Confirmed',
-            self::Cancelled => 'Cancelled',
-        };
+        return __('enums.purchase_status.'.$this->value);
     }
 }

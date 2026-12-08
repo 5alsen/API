@@ -12,36 +12,35 @@ use App\Modules\Purchases\Services\PurchaseService;
 use App\Shared\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 class PurchaseItemController extends ApiController
 {
     public function store(StorePurchaseItemRequest $request, Purchase $purchase, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
     {
-        $currentHousing->membership($request->user());
+        $membership = $currentHousing->membership($request->user());
         $this->authorize('update', $purchase);
 
         return $this->created(new PurchaseItemResource(
-            $purchases->addItem($purchase, $request->validated())
-        ));
+            $purchases->addItem($purchase, $request->validated(), $membership)
+        ), __('messages.item_created'));
     }
 
     public function update(UpdatePurchaseItemRequest $request, Purchase $purchase, PurchaseItem $item, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
     {
-        $currentHousing->membership($request->user());
+        $membership = $currentHousing->membership($request->user());
         $this->authorize('update', $purchase);
 
         return $this->success(new PurchaseItemResource(
-            $purchases->updateItem($purchase, $item, $request->validated())
-        ));
+            $purchases->updateItem($purchase, $item, $request->validated(), $membership)
+        ), __('messages.item_updated'));
     }
 
-    public function destroy(Request $request, Purchase $purchase, PurchaseItem $item, CurrentHousing $currentHousing, PurchaseService $purchases): Response
+    public function destroy(Request $request, Purchase $purchase, PurchaseItem $item, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
     {
-        $currentHousing->membership($request->user());
+        $membership = $currentHousing->membership($request->user());
         $this->authorize('update', $purchase);
-        $purchases->deleteItem($purchase, $item);
+        $purchases->deleteItem($purchase, $item, $membership);
 
-        return response()->noContent();
+        return $this->noContent(__('messages.item_deleted'));
     }
 }

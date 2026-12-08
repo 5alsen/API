@@ -22,7 +22,7 @@ class FinanceDebtsEndpointTest extends TestCase
         $this->assertSuccessEnvelope($response);
         $this->assertTrue($response->json('success'));
         $this->assertPaginationMeta($response);
-        $this->assertSame('Debts retrieved.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertNull($response->json('errors'));
         $this->assertSame(2, $response->json('meta.total'));
         $this->assertSame(20, $response->json('meta.per_page'));

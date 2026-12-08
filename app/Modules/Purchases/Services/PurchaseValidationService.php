@@ -16,7 +16,7 @@ class PurchaseValidationService
 
         if ($purchase->status !== PurchaseStatus::Draft) {
             throw DomainException::businessRule(
-                'Only draft purchases can be confirmed.',
+                __('messages.purchase_not_draft'),
                 'purchase_not_draft',
             );
         }
@@ -25,7 +25,7 @@ class PurchaseValidationService
 
         if ($items->isEmpty()) {
             throw DomainException::businessRule(
-                'A purchase must contain at least one item.',
+                __('messages.purchase_empty'),
                 'purchase_empty',
             );
         }
@@ -35,7 +35,7 @@ class PurchaseValidationService
 
             if (Money::compare((string) $item->total_price, $expected) !== 0) {
                 throw DomainException::businessRule(
-                    'Item "'.$item->product_name.'" total does not match quantity × unit price.',
+                    __('messages.item_total_mismatch', ['name' => $item->product_name]),
                     'item_total_mismatch',
                 );
             }
@@ -49,7 +49,7 @@ class PurchaseValidationService
 
         if (Money::compare((string) $purchase->total_amount, $itemSum) !== 0) {
             throw DomainException::businessRule(
-                'Purchase total does not match the sum of item totals.',
+                __('messages.total_mismatch'),
                 'total_mismatch',
             );
         }
@@ -57,7 +57,7 @@ class PurchaseValidationService
         foreach ($items as $item) {
             if ($item->participants->isEmpty()) {
                 throw DomainException::businessRule(
-                    'Item "'.$item->product_name.'" has no participants.',
+                    __('messages.item_without_participants', ['name' => $item->product_name]),
                     'item_without_participants',
                 );
             }
@@ -72,7 +72,7 @@ class PurchaseValidationService
 
             if (Money::compare($shareSum, (string) $item->total_price) !== 0) {
                 throw DomainException::businessRule(
-                    'Item "'.$item->product_name.'" participant shares do not add up to the item total.',
+                    __('messages.shares_mismatch'),
                     'shares_mismatch',
                 );
             }
@@ -82,7 +82,7 @@ class PurchaseValidationService
 
         if ($payments->isEmpty()) {
             throw DomainException::businessRule(
-                'A purchase must have at least one contributor.',
+                __('messages.purchase_without_payments'),
                 'purchase_without_payments',
             );
         }
@@ -95,7 +95,7 @@ class PurchaseValidationService
 
         if (Money::compare($paid, (string) $purchase->total_amount) !== 0) {
             throw DomainException::businessRule(
-                'Purchase contributions do not add up to the purchase total.',
+                __('messages.payments_mismatch'),
                 'payments_mismatch',
             );
         }
@@ -111,7 +111,7 @@ class PurchaseValidationService
         foreach ($members as $member) {
             if ($member->housing_id !== $purchase->housing_id) {
                 throw DomainException::businessRule(
-                    'All members must belong to the same housing.',
+                    __('messages.cross_housing_member'),
                     'cross_housing_member',
                 );
             }
@@ -120,7 +120,7 @@ class PurchaseValidationService
         foreach ($members as $member) {
             if ($member->status !== MemberStatus::Active || ! $member->user->is_active) {
                 throw DomainException::businessRule(
-                    'All members must be active.',
+                    __('messages.inactive_member_in_purchase'),
                     'inactive_member_in_purchase',
                 );
             }
@@ -133,7 +133,7 @@ class PurchaseValidationService
 
         if ($purchase->status !== PurchaseStatus::Confirmed) {
             throw DomainException::businessRule(
-                'Only confirmed purchases can be cancelled.',
+                __('messages.purchase_not_confirmed'),
                 'purchase_not_confirmed',
             );
         }

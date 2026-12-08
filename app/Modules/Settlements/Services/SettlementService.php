@@ -2,6 +2,8 @@
 
 namespace App\Modules\Settlements\Services;
 
+use App\Modules\ActivityLogs\Enums\ActivityAction;
+use App\Modules\ActivityLogs\Services\ActivityLogger;
 use App\Modules\Finance\Services\DebtCalculationService;
 use App\Modules\Members\Models\HousingMember;
 use App\Modules\Settlements\Enums\SettlementStatus;
@@ -35,6 +37,7 @@ class SettlementService
     public function __construct(
         private readonly DebtCalculationService $debts,
         private readonly SettlementIntegrity $integrity,
+        private readonly ActivityLogger $logger,
     ) {}
 
     /**
@@ -58,6 +61,20 @@ class SettlementService
             'created_by' => $creator->id,
         ]);
 
+        $this->logger->log(
+            $creator,
+            ActivityAction::SettlementCreated,
+            'Settlement',
+            $settlement->id,
+            newValues: [
+                'from_member_id' => $settlement->from_member_id,
+                'to_member_id' => $settlement->to_member_id,
+                'amount' => (string) $settlement->amount,
+                'status' => $settlement->status->value,
+            ],
+            description: __('messages.activity_settlement_created', ['amount' => (string) $settlement->amount]),
+        );
+
         return $settlement->fresh($this->relations);
     }
 
@@ -68,7 +85,7 @@ class SettlementService
 
             if ($locked->status !== SettlementStatus::Pending) {
                 throw DomainException::businessRule(
-                    'Only pending settlements can be confirmed.',
+                    __('messages.settlement_not_pending'),
                     'settlement_not_pending',
                 );
             }
@@ -86,6 +103,19 @@ class SettlementService
 
             $this->integrity->assert($locked);
 
+            $this->logger->log(
+                $actor,
+                ActivityAction::SettlementConfirmed,
+                'Settlement',
+                $locked->id,
+                oldValues: ['status' => SettlementStatus::Pending->value],
+                newValues: [
+                    'status' => SettlementStatus::Confirmed->value,
+                    'amount' => (string) $locked->amount,
+                ],
+                description: __('messages.activity_settlement_confirmed', ['amount' => (string) $locked->amount]),
+            );
+
             return $locked->fresh($this->relations);
         });
     }
@@ -97,10 +127,12 @@ class SettlementService
 
             if ($locked->status === SettlementStatus::Cancelled) {
                 throw DomainException::businessRule(
-                    'This settlement cannot be cancelled.',
+                    __('messages.settlement_not_cancellable'),
                     'settlement_not_cancellable',
                 );
             }
+
+            $previous = $locked->status;
 
             $locked->update([
                 'status' => SettlementStatus::Cancelled,
@@ -110,6 +142,19 @@ class SettlementService
             ]);
 
             $this->integrity->assert($locked);
+
+            $this->logger->log(
+                $actor,
+                ActivityAction::SettlementCancelled,
+                'Settlement',
+                $locked->id,
+                oldValues: ['status' => $previous->value],
+                newValues: [
+                    'status' => SettlementStatus::Cancelled->value,
+                    'cancellation_reason' => $reason,
+                ],
+                description: __('messages.activity_settlement_cancelled', ['amount' => (string) $locked->amount]),
+            );
 
             return $locked->fresh($this->relations);
         });
@@ -159,7 +204,7 @@ class SettlementService
 
             if (! $isAdmin && $actor->id !== $from->id) {
                 throw new DomainException(
-                    'You cannot create a settlement for this member.',
+                    __('messages.forbidden'),
                     ErrorCode::Forbidden,
                     403,
                 );
@@ -168,14 +213,14 @@ class SettlementService
 
         if ($from->id === $to->id) {
             throw DomainException::businessRule(
-                'A settlement must be between two different members.',
+                __('messages.settlement_same_member'),
                 'settlement_same_member',
             );
         }
 
         if ($from->status !== MemberStatus::Active || $to->status !== MemberStatus::Active) {
             throw DomainException::businessRule(
-                'Both members must be active.',
+                __('messages.inactive_member_in_settlement'),
                 'inactive_member_in_settlement',
             );
         }
@@ -184,7 +229,10 @@ class SettlementService
 
         if (! $money->isPositive()) {
             throw ValidationException::withMessages([
-                'amount' => 'The amount must be greater than 0.',
+                'amount' => __('validation.gt.numeric', [
+                    'attribute' => __('validation.attributes.amount'),
+                    'value' => 0,
+                ]),
             ]);
         }
 
@@ -192,7 +240,7 @@ class SettlementService
 
         if (Money::compare($money, $outstanding) === 1) {
             throw DomainException::businessRule(
-                'The amount exceeds the outstanding debt.',
+                __('messages.settlement_exceeds_debt'),
                 'settlement_exceeds_debt',
             );
         }
@@ -208,7 +256,9 @@ class SettlementService
 
         if ($member === null) {
             throw ValidationException::withMessages([
-                $field => 'The selected member is not in this housing.',
+                $field => __('validation.exists', [
+                    'attribute' => __('validation.attributes.'.$field),
+                ]),
             ]);
         }
 
@@ -221,7 +271,10 @@ class SettlementService
 
         if ($parsed->greaterThan(now())) {
             throw ValidationException::withMessages([
-                'paid_at' => 'The paid at must be a date before or equal to now.',
+                'paid_at' => __('validation.before_or_equal', [
+                    'attribute' => __('validation.attributes.paid_at'),
+                    'date' => __('validation.attributes.now'),
+                ]),
             ]);
         }
 

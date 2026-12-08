@@ -28,7 +28,7 @@ class MemberFinancialProfileEndpointTest extends TestCase
         $mahmoud = $this->getJson('/api/v1/members/'.$scenario['mahmoud']->id.'/financial-profile');
 
         $this->assertSuccessEnvelope($mahmoud);
-        $this->assertSame('Profile retrieved.', $mahmoud->json('message'));
+        $this->assertHasMessage($mahmoud);
         $this->assertSame('Mahmoud', $mahmoud->json('data.display_name'));
         $this->assertSame('active', $mahmoud->json('data.status'));
         $this->assertSame('member', $mahmoud->json('data.role'));

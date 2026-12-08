@@ -84,8 +84,9 @@ class PurchaseItemCrudTest extends TestCase
         $this->getJson('/api/v1/purchases/'.$purchaseId)->assertJsonPath('data.total_amount', '35.50');
 
         $deleted = $this->deleteJson('/api/v1/purchases/'.$purchaseId.'/items/'.$second->json('data.id'));
-        $deleted->assertNoContent();
-        $this->assertSame('', $deleted->getContent());
+        $this->assertSuccessEnvelope($deleted);
+        $this->assertNull($deleted->json('data'));
+        $this->assertHasMessage($deleted);
         $this->getJson('/api/v1/purchases/'.$purchaseId)->assertJsonPath('data.total_amount', '30.00');
         $this->assertDatabaseMissing('purchase_items', ['id' => $second->json('data.id')]);
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Modules\Settlements;
 
+use App\Modules\Categories\Models\Category;
 use App\Modules\Finance\Services\BalanceCalculationService;
 use App\Modules\Finance\Services\DebtCalculationService;
 use App\Modules\Finance\Services\MemberFinancialProfileService;
@@ -42,7 +43,7 @@ class SettlementCancellationTest extends TestCase
             'cancellation_reason' => 'The cash was returned the same day.',
         ]);
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Settlement cancelled.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame('cancelled', $response->json('data.status.value'));
         $this->assertSame('The cash was returned the same day.', $response->json('data.cancellation_reason'));
         $this->assertSame('16.66', app(DebtCalculationService::class)->outstandingBetween($scenario['mahmoud'], $scenario['ahmed']));
@@ -87,7 +88,7 @@ class SettlementCancellationTest extends TestCase
         ])->assertOk();
 
         $categoryId = $scenario['purchase']->items()->value('category_id');
-        $category = \App\Modules\Categories\Models\Category::query()->findOrFail($categoryId);
+        $category = Category::query()->findOrFail($categoryId);
         $extra = $this->makePurchase($scenario['housing'], $scenario['ahmed'], $category, '5.00', [[
             'name' => 'Later',
             'total' => '5.00',

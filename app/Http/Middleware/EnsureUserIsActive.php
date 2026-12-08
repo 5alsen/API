@@ -15,7 +15,7 @@ class EnsureUserIsActive
         $user = $request->user();
 
         if ($user && ! $user->is_active) {
-            throw new DomainException('This account is inactive.', ErrorCode::Forbidden, 403, 'inactive_account');
+            throw new DomainException(__('messages.inactive_account'), ErrorCode::Forbidden, 403, 'inactive_account');
         }
 
         return $next($request);

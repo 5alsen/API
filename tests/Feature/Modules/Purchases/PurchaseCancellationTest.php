@@ -3,6 +3,7 @@
 namespace Tests\Feature\Modules\Purchases;
 
 use App\Modules\Purchases\Enums\PurchaseStatus;
+use App\Modules\Purchases\Models\Purchase;
 use App\Modules\Purchases\Models\PurchaseDebtAllocation;
 use App\Modules\Purchases\Models\PurchaseItem;
 use App\Modules\Purchases\Models\PurchaseItemParticipant;
@@ -42,7 +43,7 @@ class PurchaseCancellationTest extends TestCase
         ]);
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Purchase cancelled.', $response->json('message'));
+        $this->assertHasMessage($response);
         $response->assertJsonPath('data.status.value', 'cancelled');
         $response->assertJsonPath('data.cancelled_by.id', $m1->id);
         $response->assertJsonPath('data.cancellation_reason', 'Entered the wrong shop receipt.');
@@ -69,7 +70,7 @@ class PurchaseCancellationTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'purchase_not_confirmed');
-        $this->assertSame('Only confirmed purchases can be cancelled.', $response->json('message'));
+        $this->assertHasMessage($response);
     }
 
     public function test_an_already_cancelled_purchase_cannot_be_cancelled_again(): void
@@ -97,7 +98,7 @@ class PurchaseCancellationTest extends TestCase
     public function test_cancellation_reason_is_required_and_at_least_ten_characters(): void
     {
         [, $housing, $members] = $this->household(1);
-        $purchase = \App\Modules\Purchases\Models\Purchase::factory()->confirmed()->create([
+        $purchase = Purchase::factory()->confirmed()->create([
             'housing_id' => $housing->id,
             'created_by' => $members[0]->id,
         ]);
@@ -153,7 +154,7 @@ class PurchaseCancellationTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 404, 'NOT_FOUND');
-        $this->assertSame('Not found.', $response->json('message'));
+        $this->assertHasMessage($response);
     }
 
     public function test_an_inactive_admin_cannot_cancel(): void

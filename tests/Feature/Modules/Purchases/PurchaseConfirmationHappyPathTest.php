@@ -38,7 +38,7 @@ class PurchaseConfirmationHappyPathTest extends TestCase
         $response = $this->confirmPurchase($purchase);
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Purchase confirmed.', $response->json('message'));
+        $this->assertHasMessage($response);
         $response->assertJsonPath('data.status.value', 'confirmed');
         $response->assertJsonPath('data.confirmed_by.id', $m1->id);
         $this->assertNotNull($response->json('data.confirmed_at'));

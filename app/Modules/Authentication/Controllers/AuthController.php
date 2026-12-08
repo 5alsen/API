@@ -23,21 +23,21 @@ class AuthController extends ApiController
             'token' => $result['token'],
             'token_type' => 'Bearer',
             'user' => new AuthenticatedUserResource($result['user']),
-        ]);
+        ], __('messages.ok'));
     }
 
     public function logout(Request $request, AuthService $auth): JsonResponse
     {
         $auth->logout($request->user());
 
-        return $this->success(null, 'Logged out.');
+        return $this->success(null, __('messages.logged_out'));
     }
 
     public function me(Request $request): JsonResponse
     {
         $user = $request->user()->load('housingMembers.housing');
 
-        return $this->success(new AuthenticatedUserResource($user));
+        return $this->success(new AuthenticatedUserResource($user), __('messages.me_retrieved'));
     }
 
     public function changePassword(ChangePasswordRequest $request, AuthService $auth): JsonResponse
@@ -52,6 +52,6 @@ class AuthController extends ApiController
             'token' => $result['token'],
             'token_type' => 'Bearer',
             'user' => new AuthenticatedUserResource($result['user']),
-        ], 'Password changed.');
+        ], __('messages.password_changed'));
     }
 }

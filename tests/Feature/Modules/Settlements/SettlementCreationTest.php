@@ -19,9 +19,10 @@ class SettlementCreationTest extends TestCase
         $response = $this->postJson('/api/v1/settlements', $this->settlementPayload($scenario['mahmoud']->id, $scenario['ahmed']->id, '16.66'));
 
         $this->assertSuccessEnvelope($response, 201);
-        $this->assertSame('Settlement created.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame('pending', $response->json('data.status.value'));
-        $this->assertSame('Pending', $response->json('data.status.label'));
+        $this->assertIsString($response->json('data.status.label'));
+        $this->assertNotSame('', $response->json('data.status.label'));
         $this->assertSame('16.66', $response->json('data.amount'));
         $this->assertIsString($response->json('data.amount'));
         $this->assertSame($scenario['ahmed']->id, $response->json('data.created_by.id'));

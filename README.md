@@ -1,59 +1,71 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# 5alsen / خلّصنا
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Household purchase ledger API. Members record shared purchases, the server locks pairwise debts when a purchase is confirmed, and balances are computed when they are read. The default locale is Arabic. English is available with `X-Locale: en`.
 
-## About Laravel
+واجهة لتتبع مشتريات السكن المشترك. عند تأكيد عملية الشراء يُثبَّت توزيع الديون بين الأعضاء، وتُحسب الأرصدة عند القراءة. اللغة الافتراضية العربية، والإنجليزية عبر الترويسة `X-Locale: en`.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requirements
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.2 or newer
+- MySQL 8 (this workspace also runs on MariaDB 10.4 through XAMPP)
+- Composer
+- PHP extensions: `bcmath`, `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `fileinfo`
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Setup
 
-## Learning Laravel
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+Create the database, set `DB_*` in `.env`, then:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+php artisan migrate --seed --seeder=DemoSeeder
+```
 
-## Laravel Sponsors
+`DemoSeeder` creates one housing, the admin user (`admin` / `password`), three members (`sara`, `omar`, `nour`, same password), five categories, three confirmed purchases, one confirmed settlement, and one pending settlement.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+`php artisan db:seed --class=DemoSeeder` loads the same data into the current database. It does nothing if the demo purchase `Demo: Friday lunch` is already present.
 
-### Premium Partners
+The foundation seeder (`php artisan db:seed`) only creates the admin, one housing, and the default categories. It does not create purchases.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Run
 
-## Contributing
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+The API base path is `/api/v1`.
 
-## Code of Conduct
+## Test
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+php artisan test
+```
 
-## Security Vulnerabilities
+The default suite uses SQLite in memory (`phpunit.xml` and `.env.testing`). Performance tests stay skipped unless the group is requested:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan test --group=performance
+```
 
-## License
+To run the same suite on MySQL, create an empty database and export `DB_CONNECTION=mysql` plus `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` before `php artisan test`. Use a dedicated database such as `5alsen_testing`. Those process variables override the SQLite values in `phpunit.xml`. Do not point this at the application database: the suite migrates it.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Documentation
+
+- [LAN setup](docs/lan-setup.md)
+- [Error codes](docs/api-error-codes.md)
+- [Frontend guide](docs/frontend-guide.md)
+- [Purchases](docs/purchases-api.md)
+- [Finance](docs/finance-api.md)
+- [Settlements](docs/settlements-api.md)
+- [Reports](docs/reports-api.md)
+- [Modules](docs/modules/README.md)
+- [Postman](docs/postman/)
+- [Implementation report](docs/final-report.md)
+
+## LAN
+
+See [docs/lan-setup.md](docs/lan-setup.md). Set `APP_ENV=production` and `APP_DEBUG=false` on the host. Set `CORS_ALLOWED_ORIGINS` to the Angular origin. The API does not call external services during normal use.

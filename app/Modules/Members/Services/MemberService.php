@@ -3,6 +3,8 @@
 namespace App\Modules\Members\Services;
 
 use App\Models\User;
+use App\Modules\ActivityLogs\Enums\ActivityAction;
+use App\Modules\ActivityLogs\Services\ActivityLogger;
 use App\Modules\Housing\Models\Housing;
 use App\Modules\Members\Models\HousingMember;
 use App\Shared\Enums\HousingRole;
@@ -17,6 +19,10 @@ use Illuminate\Validation\ValidationException;
 
 class MemberService
 {
+    public function __construct(
+        private readonly ActivityLogger $logger,
+    ) {}
+
     public function paginate(int $housingId, Request $request): LengthAwarePaginator
     {
         $this->assertFilter($request, 'status', MemberStatus::class);
@@ -53,9 +59,9 @@ class MemberService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(Housing $housing, array $data): HousingMember
+    public function create(Housing $housing, array $data, HousingMember $actor): HousingMember
     {
-        return DB::transaction(function () use ($housing, $data) {
+        return DB::transaction(function () use ($housing, $data, $actor) {
             $user = $this->resolveUser($data);
 
             $alreadyMember = HousingMember::query()
@@ -65,11 +71,11 @@ class MemberService
 
             if ($alreadyMember) {
                 throw ValidationException::withMessages([
-                    'user_id' => 'This user is already a member of the housing.',
+                    'user_id' => __('validation.unique', ['attribute' => __('validation.attributes.user_id')]),
                 ]);
             }
 
-            return HousingMember::query()->create([
+            $member = HousingMember::query()->create([
                 'housing_id' => $housing->id,
                 'user_id' => $user->id,
                 'display_name' => $data['display_name'] ?? $user->name,
@@ -77,16 +83,28 @@ class MemberService
                 'status' => MemberStatus::Active,
                 'joined_at' => now(),
             ])->load('user');
+
+            $this->logger->log(
+                $actor,
+                ActivityAction::MemberCreated,
+                'HousingMember',
+                $member->id,
+                newValues: $this->memberFields($member),
+                description: __('messages.activity_member_created', ['name' => $member->display_name]),
+            );
+
+            return $member;
         });
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(HousingMember $member, array $data): HousingMember
+    public function update(HousingMember $member, array $data, HousingMember $actor): HousingMember
     {
-        return DB::transaction(function () use ($member, $data) {
+        return DB::transaction(function () use ($member, $data, $actor) {
             $member->load('user');
+            $old = $this->memberFields($member);
 
             $role = isset($data['role']) ? HousingRole::from($data['role']) : $member->role;
             $userActive = array_key_exists('is_active', $data) ? (bool) $data['is_active'] : (bool) $member->user->is_active;
@@ -122,14 +140,27 @@ class MemberService
                 $user->tokens()->delete();
             }
 
-            return $member->refresh()->load('user');
+            $member = $member->refresh()->load('user');
+
+            $this->logger->log(
+                $actor,
+                ActivityAction::MemberUpdated,
+                'HousingMember',
+                $member->id,
+                oldValues: $old,
+                newValues: $this->memberFields($member),
+                description: __('messages.activity_member_updated', ['name' => $member->display_name]),
+            );
+
+            return $member;
         });
     }
 
-    public function changeStatus(HousingMember $member, MemberStatus $status): HousingMember
+    public function changeStatus(HousingMember $member, MemberStatus $status, HousingMember $actor): HousingMember
     {
-        return DB::transaction(function () use ($member, $status) {
+        return DB::transaction(function () use ($member, $status, $actor) {
             $member->load('user');
+            $previous = $member->status;
             $this->assertAdminCoverage($member, $member->role, $status, (bool) $member->user->is_active);
 
             $member->status = $status;
@@ -143,9 +174,43 @@ class MemberService
             }
 
             $member->save();
+            $member = $member->refresh()->load('user');
 
-            return $member->refresh()->load('user');
+            if ($previous !== $member->status) {
+                $reactivated = $member->status === MemberStatus::Active;
+
+                $this->logger->log(
+                    $actor,
+                    $reactivated ? ActivityAction::MemberReactivated : ActivityAction::MemberDeactivated,
+                    'HousingMember',
+                    $member->id,
+                    oldValues: ['status' => $previous->value],
+                    newValues: ['status' => $member->status->value, 'display_name' => $member->display_name],
+                    description: __($reactivated ? 'messages.activity_member_reactivated' : 'messages.activity_member_deactivated', [
+                        'name' => $member->display_name,
+                    ]),
+                );
+            }
+
+            return $member;
         });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function memberFields(HousingMember $member): array
+    {
+        $member->loadMissing('user');
+
+        return [
+            'display_name' => $member->display_name,
+            'role' => $member->role->value,
+            'status' => $member->status->value,
+            'name' => $member->user->name,
+            'username' => $member->user->username,
+            'is_active' => (bool) $member->user->is_active,
+        ];
     }
 
     /**
@@ -185,7 +250,7 @@ class MemberService
 
         if (! $anotherAdminExists) {
             throw DomainException::businessRule(
-                'The housing must keep at least one active administrator.',
+                __('messages.last_admin'),
                 'last_admin',
             );
         }
@@ -202,7 +267,7 @@ class MemberService
 
         if ($enum::tryFrom($request->string($field)->toString()) === null) {
             throw ValidationException::withMessages([
-                $field => "The selected {$field} is invalid.",
+                $field => __('validation.enum', ['attribute' => __('validation.attributes.'.$field)]),
             ]);
         }
     }

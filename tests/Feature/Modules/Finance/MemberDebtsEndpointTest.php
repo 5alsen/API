@@ -17,7 +17,7 @@ class MemberDebtsEndpointTest extends TestCase
 
         $mahmoud = $this->getJson('/api/v1/members/'.$scenario['mahmoud']->id.'/debts');
         $this->assertSuccessEnvelope($mahmoud);
-        $this->assertSame('Debts retrieved.', $mahmoud->json('message'));
+        $this->assertHasMessage($mahmoud);
         $this->assertNull($mahmoud->json('meta'));
         $this->assertSame([], $mahmoud->json('data.receivables_from'));
         $this->assertCount(2, $mahmoud->json('data.payables_to'));

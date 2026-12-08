@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\SetLocale;
 use App\Shared\Exceptions\BusinessRuleException;
 use App\Shared\Exceptions\DomainException;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\ErrorCode;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -29,6 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
         ]);
+
+        $middleware->api(append: [
+            SetLocale::class,
+        ]);
+
+        // After auth:sanctum so an authenticated call reads X-Locale once the
+        // user is known. Login has no auth middleware, so it still sees the header.
+        $middleware->appendToPriorityList(AuthenticatesRequests::class, SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -40,6 +50,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // 405 and unauthenticated failures are raised before route middleware
+            // finishes, so the header is applied here as well as in SetLocale.
+            $locale = $request->header('X-Locale');
+            if (is_string($locale) && in_array($locale, ['ar', 'en'], true)) {
+                app()->setLocale($locale);
+            }
+
             $http = new class
             {
                 use ApiResponse;
@@ -47,7 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if ($exception instanceof ValidationException) {
                 return $http->error(
-                    $exception->getMessage(),
+                    __('messages.validation_failed'),
                     ErrorCode::ValidationError,
                     422,
                     $exception->errors(),
@@ -55,9 +72,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($exception instanceof AuthenticationException) {
-                $message = $exception->getMessage() !== '' ? $exception->getMessage() : 'Unauthenticated.';
-
-                return $http->error($message, ErrorCode::Unauthenticated, 401);
+                return $http->error(__('messages.unauthenticated'), ErrorCode::Unauthenticated, 401);
             }
 
             if ($exception instanceof DomainException) {
@@ -90,7 +105,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if ($exception instanceof ThrottleRequestsException) {
                 $response = $http->error(
-                    'Too many requests. Please try again shortly.',
+                    __('messages.rate_limited'),
                     ErrorCode::RateLimited,
                     429,
                 );
@@ -100,35 +115,28 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($exception instanceof AuthorizationException || $exception instanceof AccessDeniedHttpException) {
-                $message = $exception->getMessage() !== '' ? $exception->getMessage() : 'This action is unauthorized.';
-
-                return $http->error($message, ErrorCode::Forbidden, 403);
+                return $http->error(__('messages.forbidden'), ErrorCode::Forbidden, 403);
             }
 
             if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
-                return $http->error('Not found.', ErrorCode::NotFound, 404);
+                return $http->error(__('messages.not_found'), ErrorCode::NotFound, 404);
             }
 
             if ($exception instanceof HttpExceptionInterface) {
                 $status = $exception->getStatusCode();
-                $message = $exception->getMessage() !== '' ? $exception->getMessage() : 'Request failed.';
+                $message = match ($status) {
+                    405 => __('messages.method_not_allowed'),
+                    415 => __('messages.unsupported_media_type'),
+                    default => $exception->getMessage() !== '' ? $exception->getMessage() : __('messages.server_error'),
+                };
 
                 if ($status >= 500) {
-                    $message = app()->isProduction() ? 'Server error.' : $message;
+                    $message = app()->isProduction()
+                        ? __('messages.server_error')
+                        : ($exception->getMessage() !== '' ? $exception->getMessage() : __('messages.server_error'));
                 }
 
-                $code = ErrorCode::tryFromStatus($status);
-                $response = $code === null
-                    ? response()->json([
-                        'success' => false,
-                        'message' => $message,
-                        'data' => null,
-                        'meta' => null,
-                        'errors' => null,
-                        'code' => null,
-                        'sub_code' => null,
-                    ], $status)
-                    : $http->error($message, $code, $status);
+                $response = $http->error($message, ErrorCode::fromStatus($status), $status);
 
                 $response->headers->add($exception->getHeaders());
 
@@ -136,8 +144,8 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             $message = app()->isProduction()
-                ? 'Server error.'
-                : ($exception->getMessage() !== '' ? $exception->getMessage() : 'Server error.');
+                ? __('messages.server_error')
+                : ($exception->getMessage() !== '' ? $exception->getMessage() : __('messages.server_error'));
 
             return $http->error($message, ErrorCode::ServerError, 500);
         });

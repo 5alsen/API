@@ -6,6 +6,7 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Purchases\Models\PurchaseDebtAllocation;
 use App\Shared\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Concerns\InteractsWithHousing;
 use Tests\Feature\Modules\Purchases\Concerns\InteractsWithPurchases;
 use Tests\TestCase;
@@ -25,7 +26,7 @@ class EndToEndScenarioATest extends TestCase
         $meals = Category::factory()->create(['housing_id' => $housing->id, 'name' => 'Meals']);
         $drinks = Category::factory()->create(['housing_id' => $housing->id, 'name' => 'Drinks']);
         $sweets = Category::factory()->create(['housing_id' => $housing->id, 'name' => 'Sweets']);
-        \Laravel\Sanctum\Sanctum::actingAs($admin);
+        Sanctum::actingAs($admin);
 
         $created = $this->postJson('/api/v1/purchases', $this->purchasePayload(['title' => 'Friday']));
         $created->assertCreated();
@@ -62,7 +63,7 @@ class EndToEndScenarioATest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchaseId.'/confirm');
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Purchase confirmed.', $response->json('message'));
+        $this->assertHasMessage($response);
         $response->assertJsonPath('data.status.value', 'confirmed');
         $response->assertJsonPath('data.total_amount', '300.00');
 

@@ -10,10 +10,6 @@ enum SettlementStatus: string
 
     public function label(): string
     {
-        return match ($this) {
-            self::Pending => 'Pending',
-            self::Confirmed => 'Confirmed',
-            self::Cancelled => 'Cancelled',
-        };
+        return __('enums.settlement_status.'.$this->value);
     }
 }

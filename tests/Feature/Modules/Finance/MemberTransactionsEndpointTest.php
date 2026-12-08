@@ -3,7 +3,6 @@
 namespace Tests\Feature\Modules\Finance;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Modules\Finance\Concerns\CreatesScenarioA;
 use Tests\TestCase;
 
@@ -36,7 +35,7 @@ class MemberTransactionsEndpointTest extends TestCase
         $all = $this->getJson('/api/v1/members/'.$member->id.'/transactions');
         $this->assertSuccessEnvelope($all);
         $this->assertPaginationMeta($all);
-        $this->assertSame('Transactions retrieved.', $all->json('message'));
+        $this->assertHasMessage($all);
         $this->assertSame(4, $all->json('meta.total'));
         $dates = array_column($all->json('data'), 'date');
         $sorted = $dates;

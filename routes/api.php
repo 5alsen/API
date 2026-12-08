@@ -1,15 +1,16 @@
 <?php
 
+use App\Modules\ActivityLogs\Controllers\ActivityLogController;
 use App\Modules\Authentication\Controllers\AuthController;
 use App\Modules\Categories\Controllers\CategoryController;
 use App\Modules\Finance\Controllers\FinanceController;
 use App\Modules\Housing\Controllers\HousingController;
 use App\Modules\Members\Controllers\MemberController;
 use App\Modules\Purchases\Controllers\PurchaseController;
-use App\Modules\Reports\Controllers\ReportController;
 use App\Modules\Purchases\Controllers\PurchaseItemController;
 use App\Modules\Purchases\Controllers\PurchaseItemParticipantController;
 use App\Modules\Purchases\Controllers\PurchasePaymentController;
+use App\Modules\Reports\Controllers\ReportController;
 use App\Modules\Settlements\Controllers\SettlementController;
 use Illuminate\Support\Facades\Route;
 
@@ -65,6 +66,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::put('categories/{category}', [CategoryController::class, 'update']);
         Route::patch('categories/{category}/status', [CategoryController::class, 'updateStatus']);
         Route::delete('categories/{category}', [CategoryController::class, 'destroy']);
+
+        Route::get('activity-logs', [ActivityLogController::class, 'index']);
+        Route::get('activity-logs/{activityLog}', [ActivityLogController::class, 'show']);
 
         Route::get('purchases', [PurchaseController::class, 'index']);
         Route::post('purchases', [PurchaseController::class, 'store']);

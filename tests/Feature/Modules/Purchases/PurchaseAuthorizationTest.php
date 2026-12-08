@@ -28,7 +28,7 @@ class PurchaseAuthorizationTest extends TestCase
         $id = $created->json('data.id');
         $this->putJson('/api/v1/purchases/'.$id, $this->purchasePayload(['title' => 'Admin edit']))
             ->assertJsonPath('data.title', 'Admin edit');
-        $this->deleteJson('/api/v1/purchases/'.$id)->assertNoContent();
+        $this->assertSuccessEnvelope($this->deleteJson('/api/v1/purchases/'.$id));
 
         Sanctum::actingAs($memberUser);
         $memberDraft = $this->postJson('/api/v1/purchases', $this->purchasePayload(['title' => 'Member draft']));
@@ -37,7 +37,7 @@ class PurchaseAuthorizationTest extends TestCase
         $this->putJson('/api/v1/purchases/'.$memberId, $this->purchasePayload(['title' => 'Member edit']))
             ->assertJsonPath('data.title', 'Member edit');
         $this->getJson('/api/v1/purchases/'.$memberId)->assertJsonPath('data.title', 'Member edit');
-        $this->deleteJson('/api/v1/purchases/'.$memberId)->assertNoContent();
+        $this->assertSuccessEnvelope($this->deleteJson('/api/v1/purchases/'.$memberId));
     }
 
     public function test_inactive_or_left_member_cannot_create_a_draft(): void

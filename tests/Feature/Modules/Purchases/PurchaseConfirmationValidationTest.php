@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Modules\Purchases;
 
+use App\Models\User;
 use App\Modules\Categories\Models\Category;
+use App\Modules\Housing\Models\Housing;
 use App\Modules\Members\Models\HousingMember;
 use App\Modules\Purchases\Models\Purchase;
 use App\Modules\Purchases\Models\PurchaseDebtAllocation;
 use App\Modules\Purchases\Models\PurchaseItem;
+use App\Modules\Purchases\Models\PurchaseItemParticipant;
 use App\Shared\Enums\MemberStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -27,7 +30,7 @@ class PurchaseConfirmationValidationTest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchase->id.'/confirm');
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'purchase_not_draft');
-        $this->assertSame('Only draft purchases can be confirmed.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, PurchaseDebtAllocation::query()->count());
     }
 
@@ -35,7 +38,7 @@ class PurchaseConfirmationValidationTest extends TestCase
     {
         [$user, $purchase] = $this->validDraft();
         $itemIds = $purchase->items()->pluck('id');
-        \App\Modules\Purchases\Models\PurchaseItemParticipant::query()->whereIn('purchase_item_id', $itemIds)->delete();
+        PurchaseItemParticipant::query()->whereIn('purchase_item_id', $itemIds)->delete();
         $purchase->items()->delete();
         Sanctum::actingAs($user);
 
@@ -54,7 +57,7 @@ class PurchaseConfirmationValidationTest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchase->id.'/confirm');
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'item_total_mismatch');
-        $this->assertSame('Item "Rice" total does not match quantity × unit price.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, PurchaseDebtAllocation::query()->count());
     }
 
@@ -79,7 +82,7 @@ class PurchaseConfirmationValidationTest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchase->id.'/confirm');
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'item_without_participants');
-        $this->assertSame('Item "Rice" has no participants.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, PurchaseDebtAllocation::query()->count());
     }
 
@@ -92,7 +95,7 @@ class PurchaseConfirmationValidationTest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchase->id.'/confirm');
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'shares_mismatch');
-        $this->assertSame('Item "Rice" participant shares do not add up to the item total.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, PurchaseDebtAllocation::query()->count());
     }
 
@@ -105,7 +108,7 @@ class PurchaseConfirmationValidationTest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchase->id.'/confirm');
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'purchase_without_payments');
-        $this->assertSame('A purchase must have at least one contributor.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, PurchaseDebtAllocation::query()->count());
     }
 
@@ -145,13 +148,13 @@ class PurchaseConfirmationValidationTest extends TestCase
         $response = $this->postJson('/api/v1/purchases/'.$purchase->id.'/confirm');
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'inactive_member_in_purchase');
-        $this->assertSame('All members must be active.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(0, PurchaseDebtAllocation::query()->count());
         $this->assertInstanceOf(HousingMember::class, $payer->fresh());
     }
 
     /**
-     * @return array{0: \App\Models\User, 1: Purchase}
+     * @return array{0: User, 1: Purchase}
      */
     private function validDraft(): array
     {
@@ -161,7 +164,7 @@ class PurchaseConfirmationValidationTest extends TestCase
     }
 
     /**
-     * @return array{0: \App\Models\User, 1: \App\Modules\Housing\Models\Housing, 2: Purchase}
+     * @return array{0: User, 1: Housing, 2: Purchase}
      */
     private function validDraftWithHousing(): array
     {

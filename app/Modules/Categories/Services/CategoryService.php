@@ -2,8 +2,11 @@
 
 namespace App\Modules\Categories\Services;
 
+use App\Modules\ActivityLogs\Enums\ActivityAction;
+use App\Modules\ActivityLogs\Services\ActivityLogger;
 use App\Modules\Categories\Models\Category;
 use App\Modules\Housing\Models\Housing;
+use App\Modules\Members\Models\HousingMember;
 use App\Shared\Exceptions\DomainException;
 use App\Shared\Support\Pagination;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -15,6 +18,10 @@ use Illuminate\Validation\ValidationException;
 
 class CategoryService
 {
+    public function __construct(
+        private readonly ActivityLogger $logger,
+    ) {}
+
     public function paginate(int $housingId, Request $request): LengthAwarePaginator
     {
         return Category::query()
@@ -36,13 +43,13 @@ class CategoryService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(Housing $housing, array $data): Category
+    public function create(Housing $housing, array $data, HousingMember $actor): Category
     {
         $name = trim($data['name']);
         $this->assertUniqueName($housing->id, $name);
 
         try {
-            return Category::query()->create([
+            $category = Category::query()->create([
                 'housing_id' => $housing->id,
                 'name' => $name,
                 'description' => $data['description'] ?? null,
@@ -52,16 +59,28 @@ class CategoryService
             ]);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
-                'name' => 'A category with this name already exists in this housing.',
+                'name' => __('validation.unique', ['attribute' => __('validation.attributes.name')]),
             ]);
         }
+
+        $this->logger->log(
+            $actor,
+            ActivityAction::CategoryCreated,
+            'Category',
+            $category->id,
+            newValues: $this->categoryFields($category),
+            description: __('messages.activity_category_created', ['name' => $category->name]),
+        );
+
+        return $category;
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Category $category, array $data): Category
+    public function update(Category $category, array $data, HousingMember $actor): Category
     {
+        $old = $this->categoryFields($category);
         if (array_key_exists('name', $data)) {
             $name = trim($data['name']);
             $this->assertUniqueName($category->housing_id, $name, $category->id);
@@ -82,26 +101,64 @@ class CategoryService
             $category->save();
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
-                'name' => 'A category with this name already exists in this housing.',
+                'name' => __('validation.unique', ['attribute' => __('validation.attributes.name')]),
             ]);
         }
 
-        return $category->refresh();
+        $category = $category->refresh();
+
+        $this->logger->log(
+            $actor,
+            ActivityAction::CategoryUpdated,
+            'Category',
+            $category->id,
+            oldValues: $old,
+            newValues: $this->categoryFields($category),
+            description: __('messages.activity_category_updated', ['name' => $category->name]),
+        );
+
+        return $category;
     }
 
-    public function setStatus(Category $category, bool $isActive): Category
+    public function setStatus(Category $category, bool $isActive, HousingMember $actor): Category
     {
+        $old = $category->is_active;
         $category->is_active = $isActive;
         $category->save();
+        $category = $category->refresh();
 
-        return $category->refresh();
+        $this->logger->log(
+            $actor,
+            ActivityAction::CategoryStatusChanged,
+            'Category',
+            $category->id,
+            oldValues: ['is_active' => $old],
+            newValues: ['is_active' => $category->is_active],
+            description: __('messages.activity_category_status_changed', ['name' => $category->name]),
+        );
+
+        return $category;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function categoryFields(Category $category): array
+    {
+        return [
+            'name' => $category->name,
+            'description' => $category->description,
+            'icon' => $category->icon,
+            'color' => $category->color,
+            'is_active' => $category->is_active,
+        ];
     }
 
     public function delete(Category $category): void
     {
         if (Schema::hasTable('purchase_items') && DB::table('purchase_items')->where('category_id', $category->id)->exists()) {
             throw DomainException::conflict(
-                'This category is used by purchase items and cannot be deleted. Deactivate it instead.',
+                __('messages.category_in_use'),
                 'category_in_use',
             );
         }
@@ -119,7 +176,7 @@ class CategoryService
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'name' => 'A category with this name already exists in this housing.',
+                'name' => __('validation.unique', ['attribute' => __('validation.attributes.name')]),
             ]);
         }
     }

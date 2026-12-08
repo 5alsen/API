@@ -74,7 +74,7 @@ class PurchaseIsolationTest extends TestCase
             ]),
         ] as $response) {
             $this->assertErrorEnvelope($response, 404, 'NOT_FOUND');
-            $this->assertSame('Not found.', $response->json('message'));
+            $this->assertHasMessage($response);
         }
     }
 

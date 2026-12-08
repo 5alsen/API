@@ -30,7 +30,8 @@ class PurchaseDraftCrudTest extends TestCase
         $response->assertJsonPath('data.total_amount', '0.00');
         $response->assertJsonPath('data.notes', 'Market');
         $response->assertJsonPath('data.status.value', 'draft');
-        $response->assertJsonPath('data.status.label', 'Draft');
+        $this->assertIsString($response->json('data.status.label'));
+        $this->assertNotSame('', $response->json('data.status.label'));
         $response->assertJsonPath('data.created_by.id', $member->id);
         $response->assertJsonPath('data.created_by.display_name', $member->display_name);
         $response->assertJsonPath('data.confirmed_by', null);
@@ -84,7 +85,7 @@ class PurchaseDraftCrudTest extends TestCase
         ]));
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'purchase_not_draft');
-        $this->assertSame('Only draft purchases can be changed.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame('Locked', $purchase->fresh()->title);
     }
 
@@ -107,8 +108,9 @@ class PurchaseDraftCrudTest extends TestCase
 
         $response = $this->deleteJson('/api/v1/purchases/'.$id);
 
-        $response->assertNoContent();
-        $this->assertSame('', $response->getContent());
+        $this->assertSuccessEnvelope($response);
+        $this->assertNull($response->json('data'));
+        $this->assertHasMessage($response);
         $this->assertDatabaseMissing('purchases', ['id' => $id]);
         $this->assertDatabaseMissing('purchase_items', ['id' => $item->json('data.id')]);
         $this->assertDatabaseMissing('purchase_payments', ['purchase_id' => $id]);

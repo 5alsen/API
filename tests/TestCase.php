@@ -38,6 +38,27 @@ abstract class TestCase extends BaseTestCase
         $this->assertArrayHasKey('message', $json);
     }
 
+    protected function assertHasMessage(TestResponse $response): void
+    {
+        $message = $response->json('message');
+
+        $this->assertIsString($message);
+        $this->assertNotSame('', $message);
+    }
+
+    /**
+     * @param  array<string, mixed>  $expected
+     */
+    protected function assertJsonExceptMessage(TestResponse $response, array $expected): void
+    {
+        $json = $response->json();
+
+        $this->assertIsString($json['message'] ?? null);
+        $this->assertNotSame('', $json['message']);
+        unset($json['message']);
+        $this->assertSame($expected, $json);
+    }
+
     protected function assertPaginationMeta(TestResponse $response): void
     {
         $response->assertJsonStructure([

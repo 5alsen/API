@@ -27,7 +27,7 @@ class SettlementConfirmationTest extends TestCase
 
         $response = $this->postJson('/api/v1/settlements/'.$id.'/confirm');
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Settlement confirmed.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame('confirmed', $response->json('data.status.value'));
         $this->assertSame($scenario['ahmed']->id, $response->json('data.confirmed_by.id'));
         $this->assertNotNull($response->json('data.confirmed_at'));

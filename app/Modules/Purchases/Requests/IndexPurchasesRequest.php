@@ -38,7 +38,7 @@ class IndexPurchasesRequest extends FormRequest
                     $part = trim($part);
 
                     if ($part !== '' && ! in_array($part, $allowed, true)) {
-                        $fail('The selected include is invalid.');
+                        $fail(__('validation.in', ['attribute' => __('validation.attributes.include')]));
                     }
                 }
             }],

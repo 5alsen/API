@@ -50,9 +50,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/housing');
 
         $response->assertOk();
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => true,
-            'message' => 'OK',
             'data' => [
                 'id' => $housing->id,
                 'name' => $housing->name,
@@ -78,9 +77,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/categories');
 
         $response->assertOk();
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => true,
-            'message' => 'OK',
             'data' => [
                 [
                     'id' => $category->id,
@@ -111,14 +109,18 @@ class ApiResponseTest extends TestCase
         $response = $this->postJson('/api/v1/auth/login', []);
 
         $response->assertStatus(422);
-        $response->assertExactJson([
+        $response->assertJsonStructure(['errors' => ['username', 'password']]);
+        $this->assertIsString($response->json('errors.username.0'));
+        $this->assertNotSame('', $response->json('errors.username.0'));
+        $this->assertIsString($response->json('errors.password.0'));
+        $this->assertNotSame('', $response->json('errors.password.0'));
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'The username field is required. (and 1 more error)',
             'data' => null,
             'meta' => null,
             'errors' => [
-                'username' => ['The username field is required.'],
-                'password' => ['The password field is required.'],
+                'username' => [$response->json('errors.username.0')],
+                'password' => [$response->json('errors.password.0')],
             ],
             'code' => 'VALIDATION_ERROR',
             'sub_code' => null,
@@ -130,9 +132,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/auth/me');
 
         $response->assertUnauthorized();
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'Unauthenticated.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -156,9 +157,8 @@ class ApiResponseTest extends TestCase
         ]);
 
         $response->assertForbidden();
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'This action is unauthorized.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -175,9 +175,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/members/999999');
 
         $response->assertNotFound();
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'Not found.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -191,9 +190,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/testing/business-rule');
 
         $response->assertStatus(422);
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'A business rule failed.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -209,7 +207,7 @@ class ApiResponseTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonPath('success', false);
         $response->assertJsonPath('code', 'BUSINESS_RULE_VIOLATION');
-        $response->assertJsonPath('message', 'The housing must keep at least one active administrator.');
+        $this->assertHasMessage($response);
         $response->assertJsonPath('errors', null);
         $response->assertJsonPath('sub_code', 'last_admin');
     }
@@ -219,9 +217,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/testing/conflict');
 
         $response->assertStatus(409);
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'The record already exists.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -235,24 +232,24 @@ class ApiResponseTest extends TestCase
         $visible = $this->getJson('/api/v1/testing/server-error');
 
         $visible->assertStatus(500);
-        $visible->assertExactJson([
+        $this->assertJsonExceptMessage($visible, [
             'success' => false,
-            'message' => 'secret boom',
             'data' => null,
             'meta' => null,
             'errors' => null,
             'code' => 'SERVER_ERROR',
             'sub_code' => null,
         ]);
+        // Non-production echoes the thrown exception text so a leak can be detected.
+        $this->assertSame('secret boom', $visible->json('message'));
 
         $this->app['env'] = 'production';
 
         $hidden = $this->getJson('/api/v1/testing/server-error');
 
         $hidden->assertStatus(500);
-        $hidden->assertExactJson([
+        $this->assertJsonExceptMessage($hidden, [
             'success' => false,
-            'message' => 'Server error.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -267,9 +264,8 @@ class ApiResponseTest extends TestCase
         $response = $this->getJson('/api/v1/testing/business-rule-coded');
 
         $response->assertStatus(422);
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'A business rule failed.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -291,9 +287,8 @@ class ApiResponseTest extends TestCase
         ]);
 
         $response->assertUnauthorized();
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'These credentials do not match our records.',
             'data' => null,
             'meta' => null,
             'errors' => null,
@@ -320,7 +315,7 @@ class ApiResponseTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonPath('code', 'BUSINESS_RULE_VIOLATION');
         $response->assertJsonPath('sub_code', 'last_admin');
-        $response->assertJsonPath('message', 'The housing must keep at least one active administrator.');
+        $this->assertHasMessage($response);
     }
 
     public function test_rate_limit_returns_rate_limited_code(): void
@@ -335,9 +330,8 @@ class ApiResponseTest extends TestCase
         }
 
         $response->assertStatus(429);
-        $response->assertExactJson([
+        $this->assertJsonExceptMessage($response, [
             'success' => false,
-            'message' => 'Too many requests. Please try again shortly.',
             'data' => null,
             'meta' => null,
             'errors' => null,

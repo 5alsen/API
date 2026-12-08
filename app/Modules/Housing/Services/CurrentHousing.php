@@ -22,7 +22,7 @@ class CurrentHousing
             $membership = (clone $query)->where('housing_id', $requestedId)->first();
 
             if (! $membership) {
-                throw DomainException::notFound('Not found.');
+                throw DomainException::notFound(__('messages.not_found'));
             }
 
             $this->assertActive($membership);
@@ -33,11 +33,11 @@ class CurrentHousing
         $memberships = $query->get();
 
         if ($memberships->isEmpty()) {
-            throw new DomainException('You are not a member of any housing.', ErrorCode::Forbidden, 403, 'housing_required');
+            throw new DomainException(__('messages.housing_required'), ErrorCode::Forbidden, 403, 'housing_required');
         }
 
         if ($memberships->count() > 1) {
-            throw DomainException::conflict('Multiple housings available. Specify X-Housing-Id.', 'housing_required');
+            throw DomainException::conflict(__('messages.housing_multiple_required'), 'housing_required');
         }
 
         $membership = $memberships->first();
@@ -50,7 +50,7 @@ class CurrentHousing
     {
         if ($membership->status !== MemberStatus::Active) {
             throw new DomainException(
-                'Your membership in this housing is not active.',
+                __('messages.housing_forbidden'),
                 ErrorCode::Forbidden,
                 403,
                 'housing_forbidden',

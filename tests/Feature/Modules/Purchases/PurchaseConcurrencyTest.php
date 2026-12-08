@@ -34,7 +34,7 @@ class PurchaseConcurrencyTest extends TestCase
         $second = $this->confirmPurchase($purchase);
 
         $this->assertErrorEnvelope($second, 422, 'BUSINESS_RULE_VIOLATION', 'purchase_not_draft');
-        $this->assertSame('Only draft purchases can be confirmed.', $second->json('message'));
+        $this->assertHasMessage($second);
         $this->assertSame(1, PurchaseDebtAllocation::query()->where('purchase_id', $purchase->id)->count());
     }
 

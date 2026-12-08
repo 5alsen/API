@@ -12,14 +12,14 @@ class MemberEligibility
     {
         if ($member->housing_id !== $housingId) {
             throw DomainException::businessRule(
-                'The member does not belong to this housing.',
+                __('messages.invalid_member'),
                 'invalid_member',
             );
         }
 
         if ($member->status !== MemberStatus::Active) {
             throw DomainException::businessRule(
-                'Inactive or departed members cannot participate in new purchases.',
+                __('messages.inactive_member'),
                 'inactive_member',
             );
         }

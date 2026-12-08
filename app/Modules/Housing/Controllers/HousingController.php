@@ -15,7 +15,7 @@ class HousingController extends ApiController
         $membership = $currentHousing->membership($request->user());
         $this->authorize('view', $membership->housing);
 
-        return $this->success(new HousingResource($membership->housing));
+        return $this->success(new HousingResource($membership->housing), __('messages.housing_retrieved'));
     }
 
     public function settings(Request $request, CurrentHousing $currentHousing): JsonResponse
@@ -31,6 +31,6 @@ class HousingController extends ApiController
             'rounding' => config('finance.rounding'),
             'equal_split' => config('finance.equal_split'),
             'debt_allocation' => config('finance.debt_allocation'),
-        ]);
+        ], __('messages.housing_settings_retrieved'));
     }
 }

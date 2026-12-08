@@ -52,9 +52,9 @@ class AuthenticationTest extends TestCase
         $this->assertErrorEnvelope($unknown, 401, 'UNAUTHENTICATED', 'invalid_credentials');
         $this->assertErrorEnvelope($wrong, 401, 'UNAUTHENTICATED', 'invalid_credentials');
         $this->assertSame($unknown->json('message'), $wrong->json('message'));
-        $this->assertSame('These credentials do not match our records.', $wrong->json('message'));
+        $this->assertHasMessage($wrong);
         $this->assertStringNotContainsString($user->username, $wrong->getContent());
-        $this->assertStringNotContainsString('password', $wrong->json('message'));
+        $this->assertStringNotContainsString('wrong-password', $wrong->json('message'));
     }
 
     public function test_login_rejects_inactive_account(): void
@@ -70,7 +70,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 403, 'FORBIDDEN', 'inactive_account');
-        $this->assertSame('This account is inactive.', $response->json('message'));
+        $this->assertHasMessage($response);
     }
 
     public function test_me_requires_authentication(): void
@@ -91,7 +91,7 @@ class AuthenticationTest extends TestCase
             ->postJson('/api/v1/auth/logout');
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Logged out.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $current->accessToken->id]);
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $other->accessToken->id]);
 
@@ -120,7 +120,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Password changed.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertNotSame($token, $response->json('data.token'));
         $this->assertTrue(Hash::check('new-password', $user->fresh()->password));
         $this->assertArrayNotHasKey('password', $response->json('data.user'));
@@ -145,7 +145,9 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 422, 'VALIDATION_ERROR');
-        $response->assertJsonPath('errors.current_password.0', 'The current password is incorrect.');
+        $response->assertJsonStructure(['errors' => ['current_password']]);
+        $this->assertIsString($response->json('errors.current_password.0'));
+        $this->assertNotSame('', $response->json('errors.current_password.0'));
         $this->assertTrue(Hash::check('password', $user->fresh()->password));
         $this->assertSame(1, $user->tokens()->count());
     }

@@ -119,7 +119,7 @@ class MemberTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'last_admin');
-        $this->assertSame('The housing must keep at least one active administrator.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(MemberStatus::Active, $membership->fresh()->status);
         $this->assertSame(HousingRole::Admin, $membership->fresh()->role);
     }

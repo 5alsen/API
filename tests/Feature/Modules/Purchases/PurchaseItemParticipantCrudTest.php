@@ -6,6 +6,7 @@ use App\Modules\Categories\Models\Category;
 use App\Modules\Members\Models\HousingMember;
 use App\Shared\Enums\MemberStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Concerns\InteractsWithHousing;
 use Tests\Feature\Modules\Purchases\Concerns\InteractsWithPurchases;
@@ -83,7 +84,7 @@ class PurchaseItemParticipantCrudTest extends TestCase
         ]);
 
         $this->assertErrorEnvelope($response, 422, 'BUSINESS_RULE_VIOLATION', 'shares_mismatch');
-        $this->assertSame('Participant shares must add up to the item total.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertSame(['33.34', '33.33', '33.33'], array_values($this->sharesByMemberId($itemId)));
     }
 
@@ -161,7 +162,9 @@ class PurchaseItemParticipantCrudTest extends TestCase
         }
 
         $deleted = $this->deleteJson('/api/v1/purchase-items/'.$itemId.'/participants/'.$created[0]->json('data.id'));
-        $deleted->assertNoContent();
+        $this->assertSuccessEnvelope($deleted);
+        $this->assertNull($deleted->json('data'));
+        $this->assertHasMessage($deleted);
 
         $this->assertSame([
             $members[1]->id => '50.00',
@@ -193,7 +196,7 @@ class PurchaseItemParticipantCrudTest extends TestCase
         return [$purchaseId, $itemId, $members];
     }
 
-    private function addParticipant(int $itemId, HousingMember $member): \Illuminate\Testing\TestResponse
+    private function addParticipant(int $itemId, HousingMember $member): TestResponse
     {
         $response = $this->postJson('/api/v1/purchase-items/'.$itemId.'/participants', [
             'member_id' => $member->id,

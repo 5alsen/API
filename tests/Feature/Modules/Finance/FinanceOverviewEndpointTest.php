@@ -27,7 +27,7 @@ class FinanceOverviewEndpointTest extends TestCase
         $response = $this->getJson('/api/v1/finance/overview');
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Overview retrieved.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertNull($response->json('meta'));
         $this->assertSame($expected->confirmedPurchaseCount, $response->json('data.confirmed_purchase_count'));
         $this->assertSame('1', (string) $response->json('data.confirmed_purchase_count'));

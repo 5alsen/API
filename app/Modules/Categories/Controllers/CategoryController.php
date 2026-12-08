@@ -21,7 +21,8 @@ class CategoryController extends ApiController
         $this->authorize('view', $membership->housing);
 
         return $this->paginated(
-            CategoryResource::collection($categories->paginate($membership->housing_id, $request))
+            CategoryResource::collection($categories->paginate($membership->housing_id, $request)),
+            __('messages.categories_retrieved'),
         );
     }
 
@@ -30,9 +31,9 @@ class CategoryController extends ApiController
         $membership = $currentHousing->membership($request->user());
         $this->authorize('create', [Category::class, $membership->housing]);
 
-        $category = $categories->create($membership->housing, $request->validated());
+        $category = $categories->create($membership->housing, $request->validated(), $membership);
 
-        return $this->created(new CategoryResource($category));
+        return $this->created(new CategoryResource($category), __('messages.category_created'));
     }
 
     public function show(Request $request, int $category, CurrentHousing $currentHousing, CategoryService $categories): JsonResponse
@@ -41,7 +42,7 @@ class CategoryController extends ApiController
         $record = $categories->findInHousing($membership->housing_id, $category);
         $this->authorize('view', $record);
 
-        return $this->success(new CategoryResource($record));
+        return $this->success(new CategoryResource($record), __('messages.category_retrieved'));
     }
 
     public function update(UpdateCategoryRequest $request, int $category, CurrentHousing $currentHousing, CategoryService $categories): JsonResponse
@@ -50,7 +51,10 @@ class CategoryController extends ApiController
         $record = $categories->findInHousing($membership->housing_id, $category);
         $this->authorize('update', $record);
 
-        return $this->success(new CategoryResource($categories->update($record, $request->validated())));
+        return $this->success(
+            new CategoryResource($categories->update($record, $request->validated(), $membership)),
+            __('messages.category_updated'),
+        );
     }
 
     public function updateStatus(UpdateCategoryStatusRequest $request, int $category, CurrentHousing $currentHousing, CategoryService $categories): JsonResponse
@@ -60,8 +64,8 @@ class CategoryController extends ApiController
         $this->authorize('update', $record);
 
         return $this->success(new CategoryResource(
-            $categories->setStatus($record, $request->boolean('is_active'))
-        ));
+            $categories->setStatus($record, $request->boolean('is_active'), $membership)
+        ), __('messages.category_status_updated'));
     }
 
     public function destroy(Request $request, int $category, CurrentHousing $currentHousing, CategoryService $categories): JsonResponse
@@ -71,6 +75,6 @@ class CategoryController extends ApiController
         $this->authorize('delete', $record);
         $categories->delete($record);
 
-        return $this->noContent('Category deleted.');
+        return $this->noContent(__('messages.category_deleted'));
     }
 }

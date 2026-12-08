@@ -13,7 +13,6 @@ use App\Modules\Purchases\Services\PurchaseService;
 use App\Shared\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 class PurchaseController extends ApiController
 {
@@ -23,7 +22,8 @@ class PurchaseController extends ApiController
         $this->authorize('viewAny', [Purchase::class, $membership->housing]);
 
         return $this->paginated(
-            PurchaseResource::collection($purchases->paginate($membership->housing_id, $request))
+            PurchaseResource::collection($purchases->paginate($membership->housing_id, $request)),
+            __('messages.purchases_retrieved'),
         );
     }
 
@@ -32,7 +32,10 @@ class PurchaseController extends ApiController
         $membership = $currentHousing->membership($request->user());
         $this->authorize('create', [Purchase::class, $membership->housing]);
 
-        return $this->created(new PurchaseResource($purchases->createDraft($membership, $request->validated())));
+        return $this->created(
+            new PurchaseResource($purchases->createDraft($membership, $request->validated())),
+            __('messages.purchase_created'),
+        );
     }
 
     public function show(Request $request, Purchase $purchase, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
@@ -42,24 +45,27 @@ class PurchaseController extends ApiController
 
         return $this->success(new PurchaseResource($purchase->load(
             $purchases->detailRelations($purchases->wantsInclude($request, 'allocations'))
-        )));
+        )), __('messages.purchase_retrieved'));
     }
 
     public function update(UpdatePurchaseRequest $request, Purchase $purchase, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
     {
-        $currentHousing->membership($request->user());
+        $membership = $currentHousing->membership($request->user());
         $this->authorize('update', $purchase);
 
-        return $this->success(new PurchaseResource($purchases->updateDraft($purchase, $request->validated())));
+        return $this->success(
+            new PurchaseResource($purchases->updateDraft($purchase, $request->validated(), $membership)),
+            __('messages.purchase_updated'),
+        );
     }
 
-    public function destroy(Request $request, Purchase $purchase, CurrentHousing $currentHousing, PurchaseService $purchases): Response
+    public function destroy(Request $request, Purchase $purchase, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
     {
         $currentHousing->membership($request->user());
         $this->authorize('delete', $purchase);
         $purchases->deleteDraft($purchase);
 
-        return response()->noContent();
+        return $this->noContent(__('messages.purchase_deleted'));
     }
 
     public function confirm(Request $request, Purchase $purchase, CurrentHousing $currentHousing, PurchaseService $purchases): JsonResponse
@@ -69,7 +75,7 @@ class PurchaseController extends ApiController
 
         return $this->success(
             new PurchaseResource($purchases->confirm($purchase, $membership)),
-            'Purchase confirmed.',
+            __('messages.purchase_confirmed'),
         );
     }
 
@@ -80,7 +86,7 @@ class PurchaseController extends ApiController
 
         return $this->success(
             new PurchaseResource($purchases->cancel($purchase, $membership, $request->validated('cancellation_reason'))),
-            'Purchase cancelled.',
+            __('messages.purchase_cancelled'),
         );
     }
 }

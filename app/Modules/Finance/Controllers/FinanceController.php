@@ -37,7 +37,7 @@ class FinanceController extends ApiController
             $request->validated('to'),
         );
 
-        return $this->success(new OverviewResource($overview), 'Overview retrieved.');
+        return $this->success(new OverviewResource($overview), __('messages.overview_retrieved'));
     }
 
     public function balances(
@@ -50,7 +50,7 @@ class FinanceController extends ApiController
 
         return $this->success(
             MemberBalanceResource::collection($balances->balancesForHousing($membership->housing)),
-            'Balances retrieved.',
+            __('messages.balances_retrieved'),
         );
     }
 
@@ -64,7 +64,7 @@ class FinanceController extends ApiController
 
         return $this->success(
             MemberBalanceDetailResource::collection($profiles->memberBalances($membership->housing)),
-            'Balances retrieved.',
+            __('messages.member_balances_retrieved'),
         );
     }
 
@@ -95,7 +95,7 @@ class FinanceController extends ApiController
 
         return $this->paginated(
             PairwiseDebtResource::collection($this->paginate($rows, $request)),
-            'Debts retrieved.',
+            __('messages.debts_retrieved'),
         );
     }
 

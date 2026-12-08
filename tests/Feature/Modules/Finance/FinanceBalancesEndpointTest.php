@@ -21,7 +21,7 @@ class FinanceBalancesEndpointTest extends TestCase
         $response = $this->getJson('/api/v1/finance/balances');
 
         $this->assertSuccessEnvelope($response);
-        $this->assertSame('Balances retrieved.', $response->json('message'));
+        $this->assertHasMessage($response);
         $this->assertNull($response->json('meta'));
         $this->assertCount(4, $response->json('data'));
 
