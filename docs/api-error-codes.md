@@ -75,3 +75,5 @@ A record that exists in another housing is HTTP 404 `NOT_FOUND`, not 403. Member
 `invalid_member` and `inactive_member` remain available for membership eligibility. Draft purchase writes validate the member directly and return `VALIDATION_ERROR` when the member is inactive, left, or outside the housing.
 
 `payment_exceeds_total` is not produced. Confirmation checks the contribution total with `payments_mismatch`. Confirm and cancel are admin actions. A second confirm returns `purchase_not_draft`. A cancel of anything other than a confirmed purchase returns `purchase_not_confirmed`.
+
+Phase 3 balance, debt, and profile reads add no `sub_code`. A missing member in another housing is HTTP 404 `NOT_FOUND`. An inactive account is HTTP 403 `inactive_account`. Invalid filters are HTTP 422 `VALIDATION_ERROR`. A ledger invariant failure, or a settlement that exceeds the original debt, is HTTP 500 `SERVER_ERROR` with no new `sub_code`. Settlements are not implemented yet, so that excess path cannot occur from stored data.

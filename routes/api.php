@@ -2,6 +2,7 @@
 
 use App\Modules\Authentication\Controllers\AuthController;
 use App\Modules\Categories\Controllers\CategoryController;
+use App\Modules\Finance\Controllers\FinanceController;
 use App\Modules\Housing\Controllers\HousingController;
 use App\Modules\Members\Controllers\MemberController;
 use App\Modules\Purchases\Controllers\PurchaseController;
@@ -31,6 +32,14 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('members/{member}', [MemberController::class, 'show']);
         Route::put('members/{member}', [MemberController::class, 'update']);
         Route::patch('members/{member}/status', [MemberController::class, 'updateStatus']);
+        Route::get('members/{member}/financial-profile', [MemberController::class, 'financialProfile']);
+        Route::get('members/{member}/transactions', [MemberController::class, 'transactions']);
+        Route::get('members/{member}/debts', [MemberController::class, 'debts']);
+
+        Route::get('finance/overview', [FinanceController::class, 'overview']);
+        Route::get('finance/balances', [FinanceController::class, 'balances']);
+        Route::get('finance/member-balances', [FinanceController::class, 'memberBalances']);
+        Route::get('finance/debts', [FinanceController::class, 'debts']);
 
         Route::get('categories', [CategoryController::class, 'index']);
         Route::post('categories', [CategoryController::class, 'store']);
