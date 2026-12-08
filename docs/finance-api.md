@@ -1,6 +1,6 @@
 # Finance API
 
-Read-only balances, debts, and member profiles. Every figure is computed from confirmed purchases. Nothing in this phase writes a balance, a debt, or a settlement.
+Read-only balances, debts, and member profiles. Every balance is computed from confirmed purchases. Outstanding debt is the original allocation minus confirmed settlements. Settlements are written by the settlements API. This document covers the read models.
 
 Draft and cancelled purchases contribute nothing. `purchase_debt_allocations` rows for a cancelled purchase stay in the database as an audit trail and are excluded by joining `purchases.status = confirmed`.
 
@@ -12,16 +12,21 @@ confirmed purchases
         +-- purchase_payments ----------------> total paid
         +-- purchase_item_participants ------> total consumed
         +-- purchase_debt_allocations -------> original pairwise debts
-        |
-        +-- settlements (Phase 4, none yet) -> subtracted from pairwise debts
+        +-- settlements (status = confirmed) -> subtracted from that direction
                     |
                     v
         balances (paid - consumed) and outstanding debts
 ```
 
-Outstanding debt in this phase is the original allocation. Phase 4 changes that to original allocation minus confirmed settlements. `DebtCalculationService::confirmedSettlementsForHousing()` is the only subtraction hook. It returns an empty collection until Phase 4 replaces the method body.
+`DebtCalculationService::confirmedSettlementsForHousing()` reads `settlements` where `status = confirmed`, grouped by `from_member_id`, `to_member_id`. Pending and cancelled rows are ignored, so cancelling a confirmed settlement restores the debt without deleting the row.
 
-`GET /finance/balances` is the three-query snapshot: paid, consumed, and members. `GET /finance/member-balances` is the same snapshot plus each member's receivable and payable totals from the debt service.
+Outstanding for a pair is `max(0, original allocation − confirmed settlements in that direction)`. If a purchase is cancelled after a settlement, the allocation drops out and the settlement can exceed what remains. The read clamps that pair to `0.00` and writes a warning outside production. It does not fail the request. Reverse directions are not netted.
+
+## Two balance endpoints
+
+`GET /finance/balances` is the fast snapshot. The balance service runs three queries: paid, consumed, and the housing's members. Each row is `member_id`, `display_name`, `total_paid`, `total_consumed`, and `net_balance`.
+
+`GET /finance/member-balances` is the richer list. It runs those same three queries, then one debt query, and adds `total_receivables` and `total_payables` for each member. Those two totals are outstanding debts after confirmed settlements. The snapshot endpoint does not include them.
 
 ## What counts
 
@@ -30,7 +35,7 @@ Outstanding debt in this phase is the original allocation. Phase 4 changes that 
 | `purchase_payments` | parent purchase is confirmed | total paid |
 | `purchase_item_participants` | parent purchase is confirmed | total consumed |
 | `purchase_debt_allocations` | parent purchase is confirmed | original pairwise debt |
-| `settlements` | not in this phase | reduction of pairwise debt |
+| `settlements` | `status = confirmed` | reduction of that direction's debt |
 
 A member with no confirmed activity is still listed. Paid, consumed, and net are `"0.00"`.
 
@@ -48,9 +53,9 @@ Outside production, a broken overview throws. The response is HTTP 500 `SERVER_E
 
 ## Date filters
 
-`from` and `to` are `Y-m-d`. Both are optional. `from` must be on or before `to`. The range is inclusive and applied to `purchases.purchased_at` (start of `from`, end of `to`).
+`from` and `to` are `Y-m-d`. Both are optional. `from` must be on or before `to`. The range is inclusive.
 
-It filters overview totals and member transaction history. It does not filter the all-time balance or debt endpoints. Phase 4 settlements use their own `paid_at` and are not filtered by this purchase range.
+Purchase figures (`total_expenses`, contributions, consumption, and the nets behind `total_receivables` / `total_payables`) use `purchases.purchased_at`. `total_confirmed_settlements` uses `settlements.paid_at`. The two ranges are independent. Balance and debt list endpoints stay all-time. Member transaction history uses `purchased_at` for purchases and `paid_at` for settlements.
 
 ## Authentication
 
@@ -71,14 +76,15 @@ Query: `from`, `to`.
     "total_consumption": "300.00",
     "total_receivables": "33.33",
     "total_payables": "33.33",
-    "active_member_count": 4
+    "active_member_count": 4,
+    "total_confirmed_settlements": "0.00"
   },
   "meta": null,
   "errors": null
 }
 ```
 
-`total_receivables` is the sum of positive member nets. `total_payables` is the sum of the absolute values of negative nets. Phase 4 will add `total_confirmed_settlements`.
+`total_receivables` is the sum of positive member nets. `total_payables` is the sum of the absolute values of negative nets. Settlements do not change those nets. `total_confirmed_settlements` is the sum of confirmed settlement amounts, filtered by `paid_at` when `from` or `to` is set.
 
 ## `GET /api/v1/finance/balances`
 
@@ -149,7 +155,7 @@ Rows are ordered by debtor id, then creditor id. Each row embeds both members. T
 }
 ```
 
-A fully settled pair is omitted. A settlement larger than the original debt is rejected by Phase 4 before it can be stored; if one were present the read would fail with HTTP 500.
+A fully settled pair is omitted. If confirmed settlements exceed the remaining allocation, the pair is omitted as well and a warning is logged outside production.
 
 ## `GET /api/v1/members/{member}/financial-profile`
 
@@ -164,6 +170,8 @@ A fully settled pair is omitted. A settlement larger than the original debt is r
   "net_balance": "-33.33",
   "total_receivables": "0.00",
   "total_payables": "33.33",
+  "total_settlements_paid": "0.00",
+  "total_settlements_received": "0.00",
   "receivables_from": [],
   "payables_to": [
     {
@@ -175,13 +183,15 @@ A fully settled pair is omitted. A settlement larger than the original debt is r
 }
 ```
 
+`total_receivables` and `total_payables` are outstanding after confirmed settlements. `total_settlements_paid` and `total_settlements_received` are informational sums of confirmed settlements. They do not change `net_balance`.
+
 `direction` is `receivable` when the counterparty owes this member, and `payable` when this member owes the counterparty. Amounts are positive.
 
 ## `GET /api/v1/members/{member}/transactions`
 
 Optional query: `type` (`contribution`, `consumption`, or `settlement`), `from`, `to`, `per_page`, `page`.
 
-The list is the member's confirmed payments, confirmed item shares, and settlements, merged and ordered by date descending, then paginated. Settlement rows are empty until Phase 4.
+The list is the member's confirmed payments, confirmed item shares, and confirmed settlements, merged and ordered by date descending, then paginated. `type=settlement` returns both directions. Purchase rows use `purchased_at`. Settlement rows use `paid_at`.
 
 ```json
 { "type": "contribution", "purchase_id": 5, "purchase_title": "Friday", "amount": "100.00", "date": "2026-12-01T10:00:00+00:00" }
@@ -192,10 +202,12 @@ The list is the member's confirmed payments, confirmed item shares, and settleme
 ```
 
 ```json
-{ "type": "settlement", "settlement_id": 2, "counterparty": { "id": 1, "display_name": "Ahmed" }, "amount": "50.00", "date": "2026-12-02T10:00:00+00:00" }
+{ "type": "settlement_paid", "settlement_id": 2, "counterparty": { "id": 1, "display_name": "Ahmed" }, "amount": "16.66", "date": "2026-12-01T10:00:00+00:00" }
 ```
 
-The settlement example is the Phase 4 shape. This phase returns no settlement rows.
+```json
+{ "type": "settlement_received", "settlement_id": 2, "counterparty": { "id": 4, "display_name": "Mahmoud" }, "amount": "16.66", "date": "2026-12-01T10:00:00+00:00" }
+```
 
 ## `GET /api/v1/members/{member}/debts`
 

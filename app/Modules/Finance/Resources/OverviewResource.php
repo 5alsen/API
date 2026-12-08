@@ -22,6 +22,7 @@ class OverviewResource extends JsonResource
             'total_receivables' => $this->totalReceivables,
             'total_payables' => $this->totalPayables,
             'active_member_count' => $this->activeMemberCount,
+            'total_confirmed_settlements' => $this->totalConfirmedSettlements,
         ];
     }
 }

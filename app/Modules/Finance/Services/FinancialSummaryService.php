@@ -6,7 +6,9 @@ use App\Modules\Finance\Data\OverviewData;
 use App\Modules\Finance\Support\AggregateAmount;
 use App\Modules\Finance\Support\ConfirmedPurchases;
 use App\Modules\Housing\Models\Housing;
+use App\Modules\Settlements\Enums\SettlementStatus;
 use App\Shared\Support\Money;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -53,7 +55,28 @@ class FinancialSummaryService
             $receivables->amount(),
             $payables->amount(),
             $ledger->activeMemberCount,
+            $this->confirmedSettlementsTotal($housing, $from, $to)->amount(),
         );
+    }
+
+    /**
+     * Settlements use paid_at. Purchase figures above use purchased_at.
+     */
+    private function confirmedSettlementsTotal(Housing $housing, ?string $from, ?string $to): Money
+    {
+        $query = DB::table('settlements')
+            ->where('housing_id', $housing->id)
+            ->where('status', SettlementStatus::Confirmed->value);
+
+        if ($from !== null && $from !== '') {
+            $query->where('paid_at', '>=', Carbon::parse($from)->startOfDay());
+        }
+
+        if ($to !== null && $to !== '') {
+            $query->where('paid_at', '<=', Carbon::parse($to)->endOfDay());
+        }
+
+        return AggregateAmount::money($query->sum('amount'));
     }
 
     private function assertInvariants(

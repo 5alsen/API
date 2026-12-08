@@ -6,10 +6,13 @@ use App\Modules\Finance\Data\MemberBalance;
 use App\Modules\Finance\Data\MemberBalanceDetail;
 use App\Modules\Finance\Data\MemberFinancialProfile;
 use App\Modules\Finance\Data\PairwiseDebt;
+use App\Modules\Finance\Support\AggregateAmount;
 use App\Modules\Housing\Models\Housing;
 use App\Modules\Members\Models\HousingMember;
+use App\Modules\Settlements\Enums\SettlementStatus;
 use App\Shared\Support\Money;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class MemberFinancialProfileService
 {
@@ -24,6 +27,7 @@ class MemberFinancialProfileService
         $debts = $this->debts->outstandingDebtsForMember($member);
         $receivables = $this->sumAmounts($debts['receivables_from']);
         $payables = $this->sumAmounts($debts['payables_to']);
+        $settlements = $this->settlementTotals($member);
 
         return new MemberFinancialProfile(
             $member->id,
@@ -35,9 +39,35 @@ class MemberFinancialProfileService
             $balance->netBalance,
             $receivables,
             $payables,
+            $settlements['paid'],
+            $settlements['received'],
             $debts['receivables_from']->all(),
             $debts['payables_to']->all(),
         );
+    }
+
+    /**
+     * @return array{paid: string, received: string}
+     */
+    private function settlementTotals(HousingMember $member): array
+    {
+        $row = DB::table('settlements')
+            ->where('housing_id', $member->housing_id)
+            ->where('status', SettlementStatus::Confirmed->value)
+            ->where(function ($query) use ($member): void {
+                $query->where('from_member_id', $member->id)
+                    ->orWhere('to_member_id', $member->id);
+            })
+            ->selectRaw(
+                'SUM(CASE WHEN from_member_id = ? THEN amount ELSE 0 END) as paid, SUM(CASE WHEN to_member_id = ? THEN amount ELSE 0 END) as received',
+                [$member->id, $member->id]
+            )
+            ->first();
+
+        return [
+            'paid' => AggregateAmount::money($row->paid ?? null)->amount(),
+            'received' => AggregateAmount::money($row->received ?? null)->amount(),
+        ];
     }
 
     /**

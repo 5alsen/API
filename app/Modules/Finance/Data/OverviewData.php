@@ -12,6 +12,6 @@ readonly class OverviewData
         public string $totalReceivables,
         public string $totalPayables,
         public int $activeMemberCount,
-        // Phase 4 will add: totalConfirmedSettlements
+        public string $totalConfirmedSettlements,
     ) {}
 }

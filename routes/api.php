@@ -9,6 +9,7 @@ use App\Modules\Purchases\Controllers\PurchaseController;
 use App\Modules\Purchases\Controllers\PurchaseItemController;
 use App\Modules\Purchases\Controllers\PurchaseItemParticipantController;
 use App\Modules\Purchases\Controllers\PurchasePaymentController;
+use App\Modules\Settlements\Controllers\SettlementController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
@@ -40,6 +41,12 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('finance/balances', [FinanceController::class, 'balances']);
         Route::get('finance/member-balances', [FinanceController::class, 'memberBalances']);
         Route::get('finance/debts', [FinanceController::class, 'debts']);
+
+        Route::get('settlements', [SettlementController::class, 'index']);
+        Route::post('settlements', [SettlementController::class, 'store']);
+        Route::get('settlements/{settlement}', [SettlementController::class, 'show']);
+        Route::post('settlements/{settlement}/confirm', [SettlementController::class, 'confirm']);
+        Route::post('settlements/{settlement}/cancel', [SettlementController::class, 'cancel']);
 
         Route::get('categories', [CategoryController::class, 'index']);
         Route::post('categories', [CategoryController::class, 'store']);

@@ -7,7 +7,6 @@ use App\Modules\Finance\Services\DebtCalculationService;
 use App\Modules\Purchases\Models\PurchaseDebtAllocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
-use RuntimeException;
 use Tests\Feature\Concerns\InteractsWithHousing;
 use Tests\Feature\Modules\Finance\Concerns\ConfirmsPurchases;
 use Tests\Feature\Modules\Purchases\Concerns\BuildsAllocationExamples;
@@ -157,7 +156,7 @@ class DebtCalculationServiceTest extends TestCase
         $excess->shouldReceive('confirmedSettlementsForHousing')->andReturn(collect([
             ['from_member_id' => $debtor->id, 'to_member_id' => $creditor->id, 'total' => '10.01'],
         ]));
-        $this->expectException(RuntimeException::class);
-        $excess->outstandingDebtsForHousing($housing);
+        $this->assertCount(0, $excess->outstandingDebtsForHousing($housing));
+        $this->assertSame('0.00', $excess->outstandingBetween($debtor, $creditor));
     }
 }

@@ -18,6 +18,8 @@ readonly class MemberFinancialProfile
         public string $netBalance,
         public string $totalReceivables,
         public string $totalPayables,
+        public string $totalSettlementsPaid,
+        public string $totalSettlementsReceived,
         public array $receivablesFrom,
         public array $payablesTo,
     ) {}

@@ -76,4 +76,16 @@ A record that exists in another housing is HTTP 404 `NOT_FOUND`, not 403. Member
 
 `payment_exceeds_total` is not produced. Confirmation checks the contribution total with `payments_mismatch`. Confirm and cancel are admin actions. A second confirm returns `purchase_not_draft`. A cancel of anything other than a confirmed purchase returns `purchase_not_confirmed`.
 
-Phase 3 balance, debt, and profile reads add no `sub_code`. A missing member in another housing is HTTP 404 `NOT_FOUND`. An inactive account is HTTP 403 `inactive_account`. Invalid filters are HTTP 422 `VALIDATION_ERROR`. A ledger invariant failure, or a settlement that exceeds the original debt, is HTTP 500 `SERVER_ERROR` with no new `sub_code`. Settlements are not implemented yet, so that excess path cannot occur from stored data.
+Phase 3 balance, debt, and profile reads add no `sub_code` of their own. A missing member in another housing is HTTP 404 `NOT_FOUND`. An inactive account is HTTP 403 `inactive_account`. Invalid filters are HTTP 422 `VALIDATION_ERROR`.
+
+Settlement writes add:
+
+| `sub_code` | HTTP | When |
+|---|---|---|
+| `settlement_same_member` | 422 | `from_member_id` and `to_member_id` are the same member |
+| `settlement_exceeds_debt` | 422 | amount is greater than outstanding debt in that direction, at create or at confirm |
+| `settlement_not_pending` | 422 | confirm of a settlement that is not pending |
+| `settlement_not_cancellable` | 422 | cancel of a settlement that is already cancelled |
+| `inactive_member_in_settlement` | 422 | either member is not active |
+
+A settlement in another housing is HTTP 404 `NOT_FOUND`. Creating or confirming without the required role is HTTP 403 `FORBIDDEN`. If a later purchase cancellation leaves a confirmed settlement larger than the remaining allocation, the debt read clamps that pair to `0.00` and logs a warning outside production. It does not add a `sub_code`.

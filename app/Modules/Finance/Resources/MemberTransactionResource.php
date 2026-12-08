@@ -35,6 +35,19 @@ class MemberTransactionResource extends JsonResource
             ];
         }
 
+        if ($this->type === 'settlement_paid' || $this->type === 'settlement_received') {
+            return [
+                'type' => $this->type,
+                'settlement_id' => $this->settlementId,
+                'counterparty' => [
+                    'id' => $this->counterpartyId,
+                    'display_name' => $this->counterpartyName,
+                ],
+                'amount' => $this->amount,
+                'date' => $this->date,
+            ];
+        }
+
         return [
             'type' => 'settlement',
             'settlement_id' => $this->settlementId,

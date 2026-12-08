@@ -8,10 +8,11 @@ use App\Modules\Finance\Support\AggregateAmount;
 use App\Modules\Finance\Support\ConfirmedPurchases;
 use App\Modules\Housing\Models\Housing;
 use App\Modules\Members\Models\HousingMember;
+use App\Modules\Settlements\Enums\SettlementStatus;
 use App\Shared\Support\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
+use Illuminate\Support\Facades\Log;
 use stdClass;
 
 class DebtCalculationService
@@ -26,9 +27,11 @@ class DebtCalculationService
      */
     public function outstandingDebtsForHousing(Housing $housing): Collection
     {
+        $original = $this->originalDebts($housing);
         $settled = $this->settlementTotals($housing);
+        $this->warnWhenSettlementsExceedOriginal($housing, $original, $settled);
 
-        return $this->originalDebts($housing)
+        return $original
             ->map(function (stdClass $row) use ($settled): ?OutstandingObligation {
                 $net = $this->outstanding(
                     AggregateAmount::money($row->total),
@@ -129,15 +132,25 @@ class DebtCalculationService
     }
 
     /**
-     * Phase 4 replaces the body. The signature stays:
-     * Collection of ['from_member_id', 'to_member_id', 'total'], where `from`
-     * is the debtor (payer) and `to` is the creditor (receiver).
+     * Confirmed settlements grouped by debtor → creditor.
+     * Pending and cancelled rows are excluded, so cancelling a confirmed
+     * settlement puts the debt back without deleting the row.
      *
      * @return Collection<int, array{from_member_id: int, to_member_id: int, total: string}>
      */
     public function confirmedSettlementsForHousing(Housing $housing): Collection
     {
-        return collect();
+        return DB::table('settlements')
+            ->where('housing_id', $housing->id)
+            ->where('status', SettlementStatus::Confirmed->value)
+            ->selectRaw('from_member_id, to_member_id, SUM(amount) as total')
+            ->groupBy('from_member_id', 'to_member_id')
+            ->get()
+            ->map(fn (object $row): array => [
+                'from_member_id' => (int) $row->from_member_id,
+                'to_member_id' => (int) $row->to_member_id,
+                'total' => AggregateAmount::money($row->total)->amount(),
+            ]);
     }
 
     /**
@@ -178,12 +191,53 @@ class DebtCalculationService
         return $totals;
     }
 
+    /**
+     * A cancelled purchase can leave a confirmed settlement larger than the
+     * remaining allocation. Outstanding is clamped to 0.00 so reads do not
+     * fail. Phase 6 can turn the warning into a formal repair.
+     *
+     * @param  Collection<int, stdClass>  $original
+     * @param  array<string, Money>  $settled
+     */
+    private function warnWhenSettlementsExceedOriginal(Housing $housing, Collection $original, array $settled): void
+    {
+        if ($settled === [] || app()->isProduction()) {
+            return;
+        }
+
+        $bases = [];
+
+        foreach ($original as $row) {
+            $bases[$this->pairKey((int) $row->debtor_member_id, (int) $row->creditor_member_id)] = AggregateAmount::money($row->total);
+        }
+
+        foreach ($settled as $key => $amount) {
+            $base = $bases[$key] ?? Money::zero();
+
+            if ($amount->greaterThan($base)) {
+                Log::warning('Confirmed settlements exceed the original debt. Outstanding is clamped to 0.00.', [
+                    'housing_id' => $housing->id,
+                    'pair' => $key,
+                    'original' => $base->amount(),
+                    'settled' => $amount->amount(),
+                ]);
+            }
+        }
+    }
+
     private function outstanding(Money $original, Money $settled): Money
     {
         $net = $original->minus($settled);
 
         if ($net->isNegative()) {
-            throw new RuntimeException('A settlement exceeded the original debt.');
+            if (! app()->isProduction()) {
+                Log::warning('Confirmed settlements exceed the original debt. Outstanding is clamped to 0.00.', [
+                    'original' => $original->amount(),
+                    'settled' => $settled->amount(),
+                ]);
+            }
+
+            return Money::zero();
         }
 
         return $net;

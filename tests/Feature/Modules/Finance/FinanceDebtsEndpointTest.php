@@ -20,8 +20,10 @@ class FinanceDebtsEndpointTest extends TestCase
         $response = $this->getJson('/api/v1/finance/debts');
 
         $this->assertSuccessEnvelope($response);
+        $this->assertTrue($response->json('success'));
         $this->assertPaginationMeta($response);
         $this->assertSame('Debts retrieved.', $response->json('message'));
+        $this->assertNull($response->json('errors'));
         $this->assertSame(2, $response->json('meta.total'));
         $this->assertSame(20, $response->json('meta.per_page'));
         $this->assertCount(2, $response->json('data'));

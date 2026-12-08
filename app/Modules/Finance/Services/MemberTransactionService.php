@@ -7,6 +7,7 @@ use App\Modules\Finance\Support\AggregateAmount;
 use App\Modules\Finance\Support\ConfirmedPurchases;
 use App\Modules\Housing\Models\Housing;
 use App\Modules\Members\Models\HousingMember;
+use App\Modules\Settlements\Enums\SettlementStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -55,13 +56,66 @@ class MemberTransactionService
     }
 
     /**
-     * Phase 4 replaces the body. No settlements table is read in Phase 3.
+     * Confirmed settlements only. Pending and cancelled rows are omitted.
+     * `type=settlement` on the endpoint includes both directions.
      *
      * @return Collection<int, MemberTransaction>
      */
     public function confirmedSettlementTransactions(HousingMember $member, ?string $from = null, ?string $to = null): Collection
     {
-        return collect();
+        $housing = new Housing;
+        $housing->id = $member->housing_id;
+        $housing->exists = true;
+
+        return $this->settlementRows($housing, $member, 'from_member_id', 'to_member_id', 'settlement_paid', $from, $to)
+            ->concat($this->settlementRows($housing, $member, 'to_member_id', 'from_member_id', 'settlement_received', $from, $to))
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, MemberTransaction>
+     */
+    private function settlementRows(
+        Housing $housing,
+        HousingMember $member,
+        string $memberColumn,
+        string $counterpartyColumn,
+        string $type,
+        ?string $from,
+        ?string $to,
+    ): Collection {
+        $query = DB::table('settlements')
+            ->join('housing_members as counterparties', 'counterparties.id', '=', 'settlements.'.$counterpartyColumn)
+            ->where('settlements.housing_id', $housing->id)
+            ->where('settlements.status', SettlementStatus::Confirmed->value)
+            ->where('settlements.'.$memberColumn, $member->id);
+
+        if ($from !== null && $from !== '') {
+            $query->where('settlements.paid_at', '>=', Carbon::parse($from)->startOfDay());
+        }
+
+        if ($to !== null && $to !== '') {
+            $query->where('settlements.paid_at', '<=', Carbon::parse($to)->endOfDay());
+        }
+
+        return $query->get([
+            'settlements.id as settlement_id',
+            'settlements.amount as amount',
+            'settlements.paid_at as paid_at',
+            'counterparties.id as counterparty_id',
+            'counterparties.display_name as counterparty_name',
+        ])->map(fn (object $row): MemberTransaction => new MemberTransaction(
+            $type,
+            AggregateAmount::money($row->amount)->amount(),
+            Carbon::parse($row->paid_at)->toIso8601String(),
+            null,
+            null,
+            null,
+            null,
+            (int) $row->settlement_id,
+            (int) $row->counterparty_id,
+            (string) $row->counterparty_name,
+        ));
     }
 
     /**

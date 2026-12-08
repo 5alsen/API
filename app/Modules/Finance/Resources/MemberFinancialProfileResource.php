@@ -25,6 +25,8 @@ class MemberFinancialProfileResource extends JsonResource
             'net_balance' => $this->netBalance,
             'total_receivables' => $this->totalReceivables,
             'total_payables' => $this->totalPayables,
+            'total_settlements_paid' => $this->totalSettlementsPaid,
+            'total_settlements_received' => $this->totalSettlementsReceived,
             'receivables_from' => array_map(fn (PairwiseDebt $debt): array => $this->pair($debt), $this->receivablesFrom),
             'payables_to' => array_map(fn (PairwiseDebt $debt): array => $this->pair($debt), $this->payablesTo),
         ];

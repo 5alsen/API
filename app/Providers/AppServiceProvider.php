@@ -11,6 +11,8 @@ use App\Modules\Members\Models\HousingMember;
 use App\Modules\Members\Policies\HousingMemberPolicy;
 use App\Modules\Purchases\Models\Purchase;
 use App\Modules\Purchases\Policies\PurchasePolicy;
+use App\Modules\Settlements\Models\Settlement;
+use App\Modules\Settlements\Policies\SettlementPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(HousingMember::class, HousingMemberPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Purchase::class, PurchasePolicy::class);
+        Gate::policy(Settlement::class, SettlementPolicy::class);
 
         Route::bind('purchase', function (string $value) {
             $user = auth()->user();
@@ -47,6 +50,18 @@ class AppServiceProvider extends ServiceProvider
             $housingId = app(CurrentHousing::class)->membership($user)->housing_id;
 
             return Purchase::query()->forHousing($housingId)->whereKey($value)->firstOrFail();
+        });
+
+        Route::bind('settlement', function (string $value) {
+            $user = auth()->user();
+
+            if ($user === null) {
+                abort(401);
+            }
+
+            $housingId = app(CurrentHousing::class)->membership($user)->housing_id;
+
+            return Settlement::query()->forHousing($housingId)->whereKey($value)->firstOrFail();
         });
 
         RateLimiter::for('api', function (Request $request) {
